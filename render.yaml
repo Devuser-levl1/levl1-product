@@ -32,6 +32,14 @@ services:
       - key: CRON_SECRET
         sync: false
       # Internal admin CRM (/admin). Generate: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+      # Internal admin console: who may sign in with an email code (comma-separated
+      # emails and/or @domain entries; empty = nobody). ADMIN_SECRET_TOKEN below is
+      # the logged break-glass fallback only.
+      - key: ADMIN_EMAILS
+        sync: false
+      # Optional: HMAC key for admin sessions (falls back to JWT_SECRET).
+      - key: ADMIN_SESSION_SECRET
+        sync: false
       - key: ADMIN_SECRET_TOKEN
         sync: false
       - key: NODE_ENV

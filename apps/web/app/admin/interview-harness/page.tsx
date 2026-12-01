@@ -17,8 +17,8 @@ interface RunState { personaId: string; interviewId?: string; seed?: string; sta
 const RUN_TIMEOUT_MS = 25 * 60_000
 const REPORT_WAIT_MS = 5 * 60_000
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const cell: React.CSSProperties = { padding: '8px 12px', borderBottom: '1px solid #1F2937', fontSize: 13, verticalAlign: 'top' }
-const tone = (s: string) => (s === 'pass' ? '#34D399' : s === 'fail' ? '#F87171' : '#64748B')
+const cell: React.CSSProperties = { padding: '8px 12px', borderBottom: '1px solid var(--lv-border)', fontSize: 13, verticalAlign: 'top' }
+const tone = (s: string) => (s === 'pass' ? 'var(--lv-success)' : s === 'fail' ? 'var(--lv-danger)' : 'var(--lv-text-subtle)')
 
 declare global { interface Window { __levl1HarnessSuite?: { done: boolean; passed: number; total: number; runs: RunState[] } } }
 
@@ -108,10 +108,10 @@ export default function HarnessPage() {
   return (
     <Shell onSignOut={signOut}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800, color: '#fff', margin: 0 }}>Interviewer Test Harness</h1>
-        <span style={{ fontSize: 12, color: '#FBBF24', fontWeight: 700 }}>TEST RUNS — isolated sandbox data, never real candidates</span>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: 'var(--lv-text)', margin: 0 }}>Interviewer Test Harness</h1>
+        <span style={{ fontSize: 12, color: 'var(--lv-warning)', fontWeight: 700 }}>TEST RUNS — isolated sandbox data, never real candidates</span>
       </div>
-      <p style={{ fontSize: 13, color: '#94A3B8', margin: '8px 0 18px', maxWidth: 820, lineHeight: 1.6 }}>
+      <p style={{ fontSize: 13, color: 'var(--lv-text-muted)', margin: '8px 0 18px', maxWidth: 820, lineHeight: 1.6 }}>
         Runs the real interview room (turn-taking, follow-ups, memory, closing, scoring, report) against simulated candidates.
         Only the candidate&apos;s voice and the interviewer&apos;s audio playback are simulated. Each run takes about 8-15 minutes.
       </p>
@@ -123,16 +123,16 @@ export default function HarnessPage() {
             {personas.map((p) => (
               <label key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13 }}>
                 <input type="checkbox" checked={!!selected[p.id]} disabled={running} onChange={(e) => setSelected((s) => ({ ...s, [p.id]: e.target.checked }))} />
-                <span><strong style={{ color: '#fff' }}>{p.name}</strong> <span style={{ color: '#64748B' }}>({p.id} · expect {p.scoreBand[0]}-{p.scoreBand[1]})</span><br /><span style={{ color: '#94A3B8' }}>{p.summary}</span></span>
+                <span><strong style={{ color: 'var(--lv-text)' }}>{p.name}</strong> <span style={{ color: 'var(--lv-text-subtle)' }}>({p.id} · expect {p.scoreBand[0]}-{p.scoreBand[1]})</span><br /><span style={{ color: 'var(--lv-text-muted)' }}>{p.summary}</span></span>
               </label>
             ))}
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 6 }}>
               <button disabled={running} onClick={() => runSuite(personas.filter((p) => selected[p.id]).map((p) => p.id), concurrency)}
-                style={{ background: '#4F46E5', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 700, cursor: running ? 'default' : 'pointer', opacity: running ? 0.6 : 1 }}>
+                style={{ background: 'var(--lv-brand)', color: 'var(--lv-text)', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 700, cursor: running ? 'default' : 'pointer', opacity: running ? 0.6 : 1 }}>
                 {running ? `Running… ${finished}/${runs.length}` : `Run ${Object.values(selected).filter(Boolean).length} persona(s)`}
               </button>
-              <label style={{ fontSize: 13, color: '#94A3B8' }}>In parallel{' '}
-                <select value={concurrency} disabled={running} onChange={(e) => setConcurrency(Number(e.target.value))} style={{ background: '#0B1120', color: '#E2E8F0', border: '1px solid #1F2937', borderRadius: 6 }}>
+              <label style={{ fontSize: 13, color: 'var(--lv-text-muted)' }}>In parallel{' '}
+                <select value={concurrency} disabled={running} onChange={(e) => setConcurrency(Number(e.target.value))} style={{ background: 'var(--lv-surface)', color: 'var(--lv-text-body)', border: '1px solid var(--lv-border)', borderRadius: 6 }}>
                   {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
@@ -154,11 +154,11 @@ export default function HarnessPage() {
                   return (
                     <tr key={r.personaId}>
                       <td style={cell}>
-                        <button onClick={() => setOpen(open === r.personaId ? null : r.personaId)} style={{ all: 'unset', cursor: 'pointer', color: '#A5B4FC', fontWeight: 700 }}>{p?.name ?? r.personaId}</button>
-                        <div style={{ color: '#64748B', fontSize: 12 }}>{r.interviewId ? <a href={`/admin/interview-sandbox/${r.interviewId}`} style={{ color: '#64748B' }}>run {r.interviewId.slice(-6)}</a> : ''}{r.seed ? ` · seed ${r.seed}` : ''}</div>
+                        <button onClick={() => setOpen(open === r.personaId ? null : r.personaId)} style={{ all: 'unset', cursor: 'pointer', color: 'var(--lv-brand-text)', fontWeight: 700 }}>{p?.name ?? r.personaId}</button>
+                        <div style={{ color: 'var(--lv-text-subtle)', fontSize: 12 }}>{r.interviewId ? <a href={`/admin/interview-sandbox/${r.interviewId}`} style={{ color: 'var(--lv-text-subtle)' }}>run {r.interviewId.slice(-6)}</a> : ''}{r.seed ? ` · seed ${r.seed}` : ''}</div>
                       </td>
-                      <td style={cell}>{r.stage === 'done' ? <span style={{ color: r.summary?.pass ? '#34D399' : '#F87171', fontWeight: 700 }}>{r.summary?.pass ? 'PASS' : 'FAIL'} {r.summary?.passed}/{r.summary?.total}</span> : r.stage === 'error' ? <span style={{ color: '#F87171', fontWeight: 700 }}>ERROR</span> : <span style={{ color: '#FBBF24' }}>{r.stage}…</span>}</td>
-                      <td style={cell}>{r.summary?.score != null ? `score ${r.summary.score}` : ''}{r.error ? <span style={{ color: '#FCA5A5' }}>{r.error}</span> : ''}{r.summary?.failed?.length ? <div style={{ color: '#FCA5A5' }}>{r.summary.failed.join(', ')}</div> : null}</td>
+                      <td style={cell}>{r.stage === 'done' ? <span style={{ color: r.summary?.pass ? 'var(--lv-success)' : 'var(--lv-danger)', fontWeight: 700 }}>{r.summary?.pass ? 'PASS' : 'FAIL'} {r.summary?.passed}/{r.summary?.total}</span> : r.stage === 'error' ? <span style={{ color: 'var(--lv-danger)', fontWeight: 700 }}>ERROR</span> : <span style={{ color: 'var(--lv-warning)' }}>{r.stage}…</span>}</td>
+                      <td style={cell}>{r.summary?.score != null ? `score ${r.summary.score}` : ''}{r.error ? <span style={{ color: 'var(--lv-danger)' }}>{r.error}</span> : ''}{r.summary?.failed?.length ? <div style={{ color: 'var(--lv-danger)' }}>{r.summary.failed.join(', ')}</div> : null}</td>
                     </tr>
                   )
                 })}
@@ -172,9 +172,9 @@ export default function HarnessPage() {
               <div style={{ marginTop: 12 }}><Card><div style={{ padding: 14, display: 'grid', gap: 10 }}>
                 {r.results.map((a, i) => (
                   <div key={i} style={{ fontSize: 13, borderLeft: `3px solid ${tone(a.status)}`, paddingLeft: 10 }}>
-                    <div><strong style={{ color: tone(a.status) }}>{a.status.toUpperCase()}</strong> <span style={{ color: '#E2E8F0' }}>{a.label}</span> <span style={{ color: '#64748B' }}>({a.method}{a.turn ? `, turn ${a.turn}` : ''})</span></div>
-                    <div style={{ color: '#94A3B8' }}>{a.detail}</div>
-                    {a.excerpt && <div style={{ color: '#CBD5E1', fontFamily: 'var(--font-mono, monospace)', fontSize: 12, marginTop: 2 }}>{a.excerpt}</div>}
+                    <div><strong style={{ color: tone(a.status) }}>{a.status.toUpperCase()}</strong> <span style={{ color: 'var(--lv-text-body)' }}>{a.label}</span> <span style={{ color: 'var(--lv-text-subtle)' }}>({a.method}{a.turn ? `, turn ${a.turn}` : ''})</span></div>
+                    <div style={{ color: 'var(--lv-text-muted)' }}>{a.detail}</div>
+                    {a.excerpt && <div style={{ color: 'var(--lv-text-body)', fontFamily: 'var(--font-mono, monospace)', fontSize: 12, marginTop: 2 }}>{a.excerpt}</div>}
                   </div>
                 ))}
               </div></Card></div>
@@ -186,7 +186,7 @@ export default function HarnessPage() {
       {/* The real interview rooms, running headless-ish (visible small so they keep animating). */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}>
         {runs.filter((r) => r.interviewId && (r.stage === 'interviewing' || r.stage === 'reporting')).map((r) => (
-          <div key={r.interviewId} style={{ width: 320, height: 200, overflow: 'hidden', border: '1px solid #1F2937', borderRadius: 6 }}>
+          <div key={r.interviewId} style={{ width: 320, height: 200, overflow: 'hidden', border: '1px solid var(--lv-border)', borderRadius: 6 }}>
             <iframe title={`harness ${r.personaId}`} src={`/interview/${r.interviewId}?harness=1`} style={{ width: 1280, height: 800, border: 0, transform: 'scale(0.25)', transformOrigin: '0 0' }} />
           </div>
         ))}

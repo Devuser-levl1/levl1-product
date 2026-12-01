@@ -10,7 +10,8 @@ import { usePathname } from 'next/navigation'
 // affected. On <html> (not a wrapper) so portalled modals/drawers inherit it.
 
 /** Screen recruiter routes that are fully on --lv tokens. */
-const SCREEN_APP_SOURCE = '^/(dashboard|positions|reports?|playback|settings|onboarding)(/|$)'
+// /admin (the internal console) is on the same tokens, light + dark.
+const SCREEN_APP_SOURCE = '^/(dashboard|positions|reports?|playback|settings|onboarding|admin)(/|$)'
 
 export function isScreenAppRoute(pathname: string): boolean {
   return new RegExp(SCREEN_APP_SOURCE).test(pathname)
@@ -18,8 +19,8 @@ export function isScreenAppRoute(pathname: string): boolean {
 
 /** Every Screen surface (recruiter app + candidate-facing + interview room +
  *  Solve + reports + auth) — gets the shared display typography via
- *  html[data-lv-type] (screen-ui.css). Never Hire, marketing or admin. */
-const SCREEN_TYPE_SOURCE = '^/(dashboard|positions|reports?|playback|settings|onboarding|interview|interviews|candidate|schedule|solve|approve|signin|signup|accept-invite|forgot-password|reset-password)(/|$)'
+ *  html[data-lv-type] (screen-ui.css). Never Hire or marketing. */
+const SCREEN_TYPE_SOURCE = '^/(dashboard|positions|reports?|playback|settings|onboarding|admin|interview|interviews|candidate|schedule|solve|approve|signin|signup|accept-invite|forgot-password|reset-password)(/|$)'
 
 export function isScreenSurface(pathname: string): boolean {
   return new RegExp(SCREEN_TYPE_SOURCE).test(pathname)

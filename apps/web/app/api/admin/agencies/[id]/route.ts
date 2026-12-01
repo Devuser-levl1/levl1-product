@@ -27,12 +27,12 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
     // Recent interviews for this agency (via positions)
     const interviews = await prisma.interview.findMany({
-      where: { position: { agencyId: params.id } },
+      where: { position: { agencyId: params.id }, isDemo: false },
       take: 15,
       orderBy: { createdAt: 'desc' },
       select: {
         id: true, status: true, scheduledAt: true, createdAt: true, runningScore: true,
-        candidate: { select: { name: true, score: true } },
+        candidate: { select: { name: true, score: true, report: { select: { overallScore: true } } } },
         position: { select: { title: true } },
       },
     })
@@ -63,7 +63,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         id: i.id,
         candidateName: i.candidate?.name ?? '—',
         position: i.position?.title ?? '—',
-        score: i.candidate?.score ?? i.runningScore ?? null,
+        // The report's score — never the live running average.
+        score: i.candidate?.report?.overallScore ?? null,
         status: i.status,
         at: (i.scheduledAt ?? i.createdAt).toISOString(),
       })),

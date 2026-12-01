@@ -41,29 +41,29 @@ export default function SandboxRunPage() {
   return (
     <Shell onSignOut={signOut}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 6 }}>
-        <Link href="/admin/interview-sandbox" style={{ fontSize: 13, color: '#94A3B8', textDecoration: 'none' }}>← Sandbox</Link>
-        <span style={{ fontSize: 12, color: '#FBBF24', fontWeight: 700 }}>SANDBOX / TEST — not a real interview</span>
+        <Link href="/admin/interview-sandbox" style={{ fontSize: 13, color: 'var(--lv-text-muted)', textDecoration: 'none' }}>← Sandbox</Link>
+        <span style={{ fontSize: 12, color: 'var(--lv-warning)', fontWeight: 700 }}>SANDBOX / TEST — not a real interview</span>
       </div>
       {error && <Card><div style={box}>{error}</div></Card>}
       {d && (
         <>
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: '#fff', margin: '6px 0 4px' }}>{d.config?.label ?? d.position.title}</h1>
-          <div style={{ fontSize: 13, color: '#94A3B8', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <h1 style={{ fontSize: 20, fontWeight: 800, color: 'var(--lv-text)', margin: '6px 0 4px' }}>{d.config?.label ?? d.position.title}</h1>
+          <div style={{ fontSize: 13, color: 'var(--lv-text-muted)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
             <StatusBadge status={d.status} /> {d.candidate.name} · {d.config?.length === 'full' ? 'full length' : 'short run'} · voice {d.config?.voice}
             {d.terminationReason && <span>· ended: {d.terminationReason}</span>}
-            <Link href={`/interview/${d.id}`} style={{ color: '#A5B4FC', textDecoration: 'none' }}>Open room</Link>
-            <button onClick={remove} style={{ background: 'none', border: 'none', color: '#F87171', cursor: 'pointer', fontSize: 13, padding: 0 }}>Delete run</button>
+            <Link href={`/interview/${d.id}`} style={{ color: 'var(--lv-brand-text)', textDecoration: 'none' }}>Open room</Link>
+            <button onClick={remove} style={{ background: 'none', border: 'none', color: 'var(--lv-danger)', cursor: 'pointer', fontSize: 13, padding: 0 }}>Delete run</button>
           </div>
 
           <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', marginTop: 18 }}>
-            <Card><div style={box}><div style={{ color: '#64748B', fontSize: 11, textTransform: 'uppercase' }}>Report</div>
-              {d.report ? <>Score <strong style={{ color: '#fff' }}>{d.report.overallScore}</strong> · {d.report.recommendation}<div><a href={`/report/${d.id}?demo=1`} target="_blank" rel="noopener noreferrer" style={{ color: '#A5B4FC' }}>Open full report</a></div></>
-                : d.status === 'completed' ? <>Generating… {d.reportError && <span style={{ color: '#FCA5A5' }}>({d.reportError})</span>}</> : 'After the run'}
+            <Card><div style={box}><div style={{ color: 'var(--lv-text-subtle)', fontSize: 11, textTransform: 'uppercase' }}>Report</div>
+              {d.report ? <>Score <strong style={{ color: 'var(--lv-text)' }}>{d.report.overallScore}</strong> · {d.report.recommendation}<div><a href={`/report/${d.id}?demo=1`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--lv-brand-text)' }}>Open full report</a></div></>
+                : d.status === 'completed' ? <>Generating… {d.reportError && <span style={{ color: 'var(--lv-danger)' }}>({d.reportError})</span>}</> : 'After the run'}
             </div></Card>
-            <Card><div style={box}><div style={{ color: '#64748B', fontSize: 11, textTransform: 'uppercase' }}>Integrity (review only)</div>
+            <Card><div style={box}><div style={{ color: 'var(--lv-text-subtle)', fontSize: 11, textTransform: 'uppercase' }}>Integrity (review only)</div>
               {d.integrity.totalEvents} events · {d.integrity.totalFlags} flags · {d.integrity.reviewStatus}
             </div></Card>
-            <Card><div style={box}><div style={{ color: '#64748B', fontSize: 11, textTransform: 'uppercase' }}>Seeded facts</div>
+            <Card><div style={box}><div style={{ color: 'var(--lv-text-subtle)', fontSize: 11, textTransform: 'uppercase' }}>Seeded facts</div>
               {d.config?.facts && Object.keys(d.config.facts).length ? Object.entries(d.config.facts).map(([k, v]) => <div key={k}>{k}: {String(v)}</div>) : 'None'}
             </div></Card>
           </div>
@@ -75,11 +75,11 @@ export default function SandboxRunPage() {
           <SectionTitle>Transcript</SectionTitle>
           <Card>
             <div style={{ ...box, display: 'grid', gap: 10 }}>
-              {d.transcript.length === 0 && <span style={{ color: '#64748B' }}>No transcript yet.</span>}
+              {d.transcript.length === 0 && <span style={{ color: 'var(--lv-text-subtle)' }}>No transcript yet.</span>}
               {d.transcript.map((l, i) => (
                 <div key={i} style={{ display: 'grid', gridTemplateColumns: '92px 1fr', gap: 10 }}>
-                  <span style={{ color: l.speaker === 'ai' ? '#A5B4FC' : '#6EE7B7', fontWeight: 700, fontSize: 12 }}>{l.speaker === 'ai' ? 'Interviewer' : 'Candidate'}{l.segment ? <span style={{ display: 'block', color: '#64748B', fontWeight: 400 }}>{l.segment}</span> : null}</span>
-                  <span style={{ color: '#E2E8F0' }}>{l.text}</span>
+                  <span style={{ color: l.speaker === 'ai' ? 'var(--lv-brand-text)' : 'var(--lv-success)', fontWeight: 700, fontSize: 12 }}>{l.speaker === 'ai' ? 'Interviewer' : 'Candidate'}{l.segment ? <span style={{ display: 'block', color: 'var(--lv-text-subtle)', fontWeight: 400 }}>{l.segment}</span> : null}</span>
+                  <span style={{ color: 'var(--lv-text-body)' }}>{l.text}</span>
                 </div>
               ))}
             </div>
