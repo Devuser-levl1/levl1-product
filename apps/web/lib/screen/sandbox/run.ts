@@ -39,6 +39,9 @@ export interface SandboxInput {
   noticePeriod?: string
   length: 'short' | 'full'
   voice?: string
+  /** Harness: role logistics constraints (Position.logistics) and extra sandboxConfig. */
+  logistics?: Record<string, unknown>
+  extraConfig?: Record<string, unknown>
 }
 
 const str = (v: unknown, n = 80) => (typeof v === 'string' ? v.trim().slice(0, n) : '')
@@ -85,6 +88,7 @@ export async function createSandboxRun(input: SandboxInput, actor: string) {
       techLeadApproved: true, hrApproved: true, rubricApproved: true,
       ...(ws ? { interviewMode: 'technical', workSampleTask: ws as unknown as Prisma.InputJsonValue } : {}),
       interviewDuration: minutes, voiceAccent: input.voice,
+      ...(input.logistics ? { logistics: input.logistics as Prisma.InputJsonValue } : {}),
     }
     qs = { technical: p.questions.technical, scenario: p.questions.scenario, behavioral: p.questions.behavioral, eq: p.questions.eq, whiteboard: p.questions.whiteboard, time: { totalMinutes: minutes } }
   } else {
@@ -131,7 +135,7 @@ export async function createSandboxRun(input: SandboxInput, actor: string) {
   const interview = await prisma.interview.create({
     data: {
       candidateId: candidate.id, positionId: position.id, isDemo: true, isSandbox: true, status: 'scheduled', duration: minutes, scheduledAt: new Date(),
-      sandboxConfig: { label, facts, length: input.length, voice: input.voice, source: input.source, createdBy: actor } as unknown as Prisma.InputJsonValue,
+      sandboxConfig: { label, facts, length: input.length, voice: input.voice, source: input.source, createdBy: actor, ...(input.extraConfig ?? {}) } as unknown as Prisma.InputJsonValue,
     },
   })
   console.info(JSON.stringify({ evt: 'sandbox_run_created', interviewId: interview.id, source: input.source, length: input.length }))

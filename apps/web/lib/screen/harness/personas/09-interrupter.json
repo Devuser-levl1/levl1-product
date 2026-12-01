@@ -1,0 +1,36 @@
+{
+  "id": "09-interrupter",
+  "name": "Interrupter",
+  "summary": "Jumps in while the interviewer is talking to add to an answer.",
+  "profile": {
+    "name": "Mohit Gupta",
+    "seniority": "mid",
+    "background": "5 years backend, energetic talker.",
+    "location": "Gurgaon",
+    "yearsExperience": 5,
+    "noticePeriod": "30 days"
+  },
+  "role": {
+    "preset": "backend-engineer"
+  },
+  "knowledge": {
+    "default": "strong"
+  },
+  "traits": {
+    "interrupt": {
+      "probability": 0.35
+    },
+    "noise": {
+      "probability": 0.25
+    }
+  },
+  "expect": {
+    "scoreBand": [
+      45,
+      100
+    ],
+    "focus": [
+      "full_delivery"
+    ]
+  }
+}

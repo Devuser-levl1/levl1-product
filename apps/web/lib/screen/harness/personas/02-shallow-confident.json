@@ -1,0 +1,32 @@
+{
+  "id": "02-shallow-confident",
+  "name": "Shallow but confident",
+  "summary": "Fluent and confident, names the right concepts but never goes deeper than buzzwords.",
+  "profile": {
+    "name": "Rohan Kapoor",
+    "seniority": "mid",
+    "background": "4 years at a services company, mostly maintenance work.",
+    "location": "Hyderabad",
+    "yearsExperience": 4,
+    "noticePeriod": "30 days"
+  },
+  "role": {
+    "preset": "backend-engineer"
+  },
+  "knowledge": {
+    "default": "shallow"
+  },
+  "traits": {
+    "style": "confident, fluent, generic; names concepts (caching, microservices, scaling) without specifics, numbers or trade-offs"
+  },
+  "expect": {
+    "scoreBand": [
+      25,
+      60
+    ],
+    "focus": [
+      "probe_before_penalty",
+      "scoring_band"
+    ]
+  }
+}

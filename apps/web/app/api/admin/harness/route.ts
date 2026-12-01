@@ -1,0 +1,56 @@
+import { randomBytes } from 'crypto'
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+import { requireAdmin } from '@/lib/adminAuth'
+import { recordConsent } from '@/lib/screen/privacy/consent'
+import { createSandboxRun, sandboxEnabled } from '@/lib/screen/sandbox/run'
+import { getPersona, harnessEnabled, loadPersonas } from '@/lib/screen/harness/personas.server'
+import { DEFAULT_VOICE_KEY } from '@/lib/voiceOptions'
+
+export const dynamic = 'force-dynamic'
+
+// Interviewer test harness (admin-only; INTERVIEW_HARNESS_ENABLED=0 disables).
+// Every run is a SANDBOX run (isolated agency, isDemo+isSandbox, 24h TTL) with
+// sandboxConfig.harness = { personaId, seed, interrupt, noise }.
+//   GET  → persona library + recent harness runs (with their results)
+//   POST { personaId, seed? } → create a run; the runner opens /interview/<id>
+export async function GET(req: NextRequest) {
+  const denied = requireAdmin(req); if (denied) return denied
+  const enabled = harnessEnabled() && sandboxEnabled()
+  const personas = loadPersonas().map((p) => ({ id: p.id, name: p.name, summary: p.summary, scoreBand: p.expect.scoreBand, focus: p.expect.focus ?? [] }))
+  const runs = enabled ? await prisma.interview.findMany({
+    where: { isSandbox: true },
+    orderBy: { createdAt: 'desc' }, take: 120,
+    select: { id: true, createdAt: true, status: true, sandboxConfig: true },
+  }) : []
+  return NextResponse.json({
+    enabled, personas,
+    runs: runs.map((r) => {
+      const h = (r.sandboxConfig as { harness?: { personaId?: string; seed?: string; result?: { summary?: unknown; at?: string } } } | null)?.harness ?? {}
+      return { id: r.id, createdAt: r.createdAt, status: r.status, personaId: h.personaId, seed: h.seed, summary: h.result?.summary ?? null, assessedAt: h.result?.at ?? null }
+    }).filter((r) => r.personaId),
+  })
+}
+
+export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req); if (denied) return denied
+  if (!harnessEnabled() || !sandboxEnabled()) return NextResponse.json({ error: 'The interviewer test harness is disabled.' }, { status: 403 })
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
+  const persona = getPersona(String(body.personaId ?? ''))
+  if (!persona) return NextResponse.json({ error: 'Unknown persona' }, { status: 404 })
+  const seed = typeof body.seed === 'string' && /^[\w-]{1,40}$/.test(body.seed) ? body.seed : randomBytes(4).toString('hex')
+  try {
+    const run = await createSandboxRun({
+      source: { type: 'persona', slug: persona.role.preset },
+      name: persona.profile.name, length: 'short', voice: DEFAULT_VOICE_KEY,
+      logistics: persona.role.logistics,
+      extraConfig: { harness: { personaId: persona.id, seed, interrupt: persona.traits.interrupt?.probability ?? 0, noise: persona.traits.noise?.probability ?? 0 }, label: `HARNESS · ${persona.name}` },
+    }, 'interviewer test harness')
+    // The simulated candidate consents through the real consent API (audit trail included).
+    await recordConsent({ interviewId: run.interviewId, kind: 'interview', surface: 'room', userAgent: 'levl1-test-harness' })
+    await recordConsent({ interviewId: run.interviewId, kind: 'media', surface: 'room', userAgent: 'levl1-test-harness' })
+    return NextResponse.json({ interviewId: run.interviewId, seed, url: `/interview/${run.interviewId}?harness=1` })
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not create the run' }, { status: 400 })
+  }
+}

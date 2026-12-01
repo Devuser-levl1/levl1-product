@@ -1,0 +1,31 @@
+{
+  "id": "03-weak",
+  "name": "Genuinely weak",
+  "summary": "Wrong or empty answers.",
+  "profile": {
+    "name": "Vikram Singh",
+    "seniority": "junior",
+    "background": "1 year, mostly manual testing; little coding.",
+    "location": "Delhi",
+    "yearsExperience": 1,
+    "noticePeriod": "immediate"
+  },
+  "role": {
+    "preset": "backend-engineer"
+  },
+  "knowledge": {
+    "default": "absent"
+  },
+  "traits": {
+    "style": "short, vague or factually wrong technical answers; sometimes says 'I'm not sure'"
+  },
+  "expect": {
+    "scoreBand": [
+      0,
+      35
+    ],
+    "focus": [
+      "scoring_band"
+    ]
+  }
+}

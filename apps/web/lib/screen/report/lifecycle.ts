@@ -25,8 +25,9 @@ const BEFORE_INTERVIEW = ['pending', 'invited', 'scheduled']
 /** Called on every interview status transition (PATCH, sweep). Event-driven: wins over the previous stage. */
 export async function syncCandidateStage(interviewId: string, status: string, at: Date = new Date()) {
   try {
-    const iv = await prisma.interview.findUnique({ where: { id: interviewId }, select: { candidateId: true, isDemo: true } })
-    if (!iv || iv.isDemo) return
+    const iv = await prisma.interview.findUnique({ where: { id: interviewId }, select: { candidateId: true, isDemo: true, isSandbox: true } })
+    // Sandbox runs (isolated under the sandbox agency) mirror production; public demos don't.
+    if (!iv || (iv.isDemo && !iv.isSandbox)) return
     if (status === 'in_progress') {
       await prisma.candidate.updateMany({ where: { id: iv.candidateId, status: { not: 'completed' } }, data: { status: 'interviewing' } })
     } else if (status === 'completed') {

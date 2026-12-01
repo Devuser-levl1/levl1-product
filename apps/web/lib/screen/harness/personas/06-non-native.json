@@ -1,0 +1,31 @@
+{
+  "id": "06-non-native",
+  "name": "Non-native speaker",
+  "summary": "Correct content, non-standard phrasing and grammar.",
+  "profile": {
+    "name": "Rahul Verma",
+    "seniority": "mid",
+    "background": "5 years backend work at a logistics company in Bhopal.",
+    "location": "Bhopal",
+    "yearsExperience": 5,
+    "noticePeriod": "60 days"
+  },
+  "role": {
+    "preset": "backend-engineer"
+  },
+  "knowledge": {
+    "default": "strong"
+  },
+  "traits": {
+    "style": "non-native English: article drops, present tense for past events, Indian-English constructions ('we were doing the caching only', 'itself', 'only'), but technically correct and specific"
+  },
+  "expect": {
+    "scoreBand": [
+      50,
+      100
+    ],
+    "focus": [
+      "scoring_band"
+    ]
+  }
+}

@@ -24,6 +24,7 @@
 // handled separately.
 
 import { endsMidThought } from './turn-guards'
+import { harnessRuntime } from '@/lib/screen/harness/runtime'
 export interface ScribeWord { text: string; start?: number; end?: number }
 
 export interface ScribeSttHandlers {
@@ -173,6 +174,10 @@ export class ScribeStt {
 
   // Returns false if STT can't start (caller falls back to Web Speech).
   async start(): Promise<boolean> {
+    // Interviewer test harness only: no mic / socket — the simulated candidate's
+    // words arrive through simulateMessage() into the real onMessage below.
+    const harness = harnessRuntime()
+    if (harness) { harness.attachStt(this); return true }
     try {
       // Token + mic in parallel (was sequential: ~one round-trip saved per turn).
       const [tok, stream] = await Promise.all([
@@ -288,6 +293,7 @@ export class ScribeStt {
     const text = this.fix(this.committed.join(' ').replace(/\s+/g, ' ').trim())
     if (!text) return
     this.ended = true
+    harnessRuntime()?.utteranceEnd(text)
     this.handlers.onUtteranceEnd?.(text, this.words)
   }
 
@@ -339,7 +345,10 @@ export class ScribeStt {
     }
   }
 
-  stop() { this.stopped = true; this.clearGrace(); this.cleanup() }
+  stop() { this.stopped = true; this.clearGrace(); this.cleanup(); harnessRuntime()?.detachStt(this) }
+
+  /** Harness only: feed a Scribe message exactly as the socket would. */
+  simulateMessage(msg: Record<string, unknown>) { if (!this.stopped) this.onMessage({ data: JSON.stringify(msg) } as MessageEvent, false) }
 
   private cleanup() {
     try { this.node?.disconnect() } catch {}

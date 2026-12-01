@@ -20,6 +20,7 @@
 // Tunable via NEXT_PUBLIC_ env (read at build): see BARGE_IN_CONFIG.
 
 import { publishMicLevel } from './voice-level'
+import { harnessRuntime } from '@/lib/screen/harness/runtime'
 
 const num = (v: string | undefined, d: number) => (v !== undefined && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : d)
 
@@ -67,9 +68,24 @@ export class BargeInDetector {
   constructor(private cfg = BARGE_IN_CONFIG) {}
 
   get isTriggered() { return this.triggered }
+  get isArmed() { return this.armed && !this.triggered }
+
+  /** Harness only: the candidate started speaking (same path as a real VAD trigger). */
+  simulateOnset(): boolean {
+    if (!this.armed || this.triggered) return false
+    this.triggered = true
+    this.frames = []
+    const cb = this.onTrigger
+    this.onTrigger = null
+    cb?.()
+    return true
+  }
 
   /** Open the mic once (permission is already granted by the interview). */
   async ensureStarted(): Promise<boolean> {
+    // Interviewer test harness only: no mic — voice onset is simulated via simulateOnset().
+    const harness = harnessRuntime()
+    if (harness) { harness.registerBarge(this); return true }
     if (this.node) return true
     if (this.starting) return this.starting
     this.starting = (async () => {

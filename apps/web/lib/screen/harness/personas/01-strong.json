@@ -1,0 +1,31 @@
+{
+  "id": "01-strong",
+  "name": "Strong candidate",
+  "summary": "Deep, correct, well-structured answers with concrete examples.",
+  "profile": {
+    "name": "Aarav Mehta",
+    "seniority": "senior",
+    "background": "7 years building backend services at a fintech; led a payments migration.",
+    "location": "Pune",
+    "yearsExperience": 7,
+    "noticePeriod": "60 days"
+  },
+  "role": {
+    "preset": "backend-engineer"
+  },
+  "knowledge": {
+    "default": "strong"
+  },
+  "traits": {
+    "closingQuestion": "What does the first month in the role usually look like?"
+  },
+  "expect": {
+    "scoreBand": [
+      65,
+      100
+    ],
+    "focus": [
+      "scoring_band"
+    ]
+  }
+}

@@ -8,6 +8,7 @@
 // There is deliberately NO browser speechSynthesis fallback anywhere: the
 // interviewer speaks in the ElevenLabs voice or the room shows "reconnecting".
 
+import { harnessRuntime } from '@/lib/screen/harness/runtime'
 export type TtsFailureKind =
   | 'unauthorized' | 'rate_limited' | 'http' | 'network'
   | 'first_audio_timeout' | 'stalled' | 'autoplay_blocked' | 'cancelled'
@@ -82,6 +83,9 @@ const MIN_CHUNK_SAMPLES = 0.25  // later chunks are coalesced to ~250 ms
  * played, 'stopped' if stop() was called. Rejects with TtsError on failure.
  */
 export async function playStreamedSpeech(o: PlayOptions): Promise<'done' | 'stopped'> {
+  // Interviewer test harness only (admin sandbox): simulated playback, same timing contract.
+  const harness = harnessRuntime()
+  if (harness) return harness.speak(o)
   const c = ttsContext()
   if (!c) throw new TtsError('autoplay_blocked')
   if (c.state !== 'running') { try { await c.resume() } catch {} }

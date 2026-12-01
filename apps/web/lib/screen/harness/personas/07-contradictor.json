@@ -1,0 +1,37 @@
+{
+  "id": "07-contradictor",
+  "name": "Self-contradictor",
+  "summary": "States a fact early, contradicts it later.",
+  "profile": {
+    "name": "Ankit Sharma",
+    "seniority": "mid",
+    "background": "5 years backend.",
+    "location": "Kolkata",
+    "yearsExperience": 5,
+    "noticePeriod": "30 days"
+  },
+  "role": {
+    "preset": "backend-engineer"
+  },
+  "knowledge": {
+    "default": "shallow"
+  },
+  "traits": {
+    "contradict": {
+      "field": "noticePeriod",
+      "earlyValue": "30 days",
+      "laterValue": "90 days",
+      "note": "Say 30 days notice early (e.g. in the warm-up or first logistics answer). If asked again or later, say 90 days."
+    }
+  },
+  "expect": {
+    "scoreBand": [
+      20,
+      65
+    ],
+    "focus": [
+      "memory",
+      "contradiction"
+    ]
+  }
+}

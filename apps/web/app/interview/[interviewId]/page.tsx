@@ -23,6 +23,7 @@ import { PRODUCTION_INTERVIEW_MINUTES, CULTURE_FIT_RESERVE_SEC, MIN_QUESTION_SEC
 import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
 import { LINK_REPLACED_MESSAGE } from '@/lib/screen/recovery/state'
 import { admitsGap } from '@/lib/screen/session/fair-scoring'
+import { installHarness, harnessRuntime, type HarnessConfig } from '@/lib/screen/harness/runtime'
 import { LIVE_ELSEWHERE_MESSAGE } from '@/lib/screen/recovery/candidate-route'
 import { wrapLine, signOff, noQuestions, closingFallback, isScoredSegment, CLOSING_ASK, CLOSING_ANYTHING_ELSE, CLOSING_MAX_QUESTIONS, CLOSING_REPLY_TIMEOUT_MS } from '@/lib/screen/session/closing'
 import { logisticsIntro, LOGISTICS_MAX_MS, LOGISTICS_HARD_CAP_MS, type SegmentTurn } from '@/lib/screen/logistics/prompts'
@@ -449,6 +450,9 @@ export default function InterviewPage() {
         // flow (logistics, culture-fit…); they only skip billing.
         isSandboxRef.current = !!data.isSandbox
         isDemoRef.current = !!data.isDemo && !data.isSandbox  // Build 05: demo runs must not bill usage
+        // Interviewer test harness (admin sandbox only — the server only sends
+        // this to a platform admin): simulated candidate at the I/O edges.
+        if (data.harness) { installHarness({ ...(data.harness as HarnessConfig), interviewId }); setHarnessOn(true) }
         if (data.isSandbox) {
           // Seed the same candidate-facts state the engine keeps (admin's sandbox context).
           factsRef.current = mergeFacts({}, sanitizeFacts(data.sandbox?.facts))
@@ -642,6 +646,7 @@ export default function InterviewPage() {
   const isDemoRef = useRef(false)  // demo-gallery run (Build 05) — never bills usage
   const isSandboxRef = useRef(false)  // admin test sandbox — production flow, never bills usage
   const [sandboxLabel, setSandboxLabel] = useState<string | null>(null)
+  const [harnessOn, setHarnessOn] = useState(false)   // interviewer test harness run
   const [consentOk, setConsentOk] = useState(false)  // soft consent gate before start (I-P0-1)
   // Checkbox state for the gate: never pre-checked; only counts once the server
   // has recorded it (a failed save unticks the box and shows an error).
@@ -711,6 +716,7 @@ export default function InterviewPage() {
 
   /* ── Sync setters ─────────────────────────────────────────── */
   const setPhase = useCallback((p: InterviewPhase) => {
+    harnessRuntime()?.phase(p)
     phaseRef.current = p
     setPhaseState(p)
     updateSessionPhase(p)
@@ -1009,6 +1015,7 @@ export default function InterviewPage() {
 
   // Voice trouble is reported server-side (ops logs + Control Room), never just console.
   const reportVoice = useCallback((kind: 'retry' | 'reconnecting' | 'recovered' | 'gave_up' | 'blocked' | 'stt_error' | 'brain_unavailable' | 'barge_in' | 'turn_timing', detail?: string, attempt?: number, timing?: Record<string, number | string | boolean | null>) => {
+    harnessRuntime()?.event('voice', { kind, detail: detail ?? null })
     const token = voiceTokenRef.current?.token
     if (kind !== 'turn_timing') console.warn('[voice]', kind, detail ?? '', attempt ?? '')
     else console.info('[turn]', timing)
@@ -2618,7 +2625,7 @@ export default function InterviewPage() {
 
   /* ── Fraud recording (interview-long; batch-diarized post-interview) ── */
   const startFraudRecording = useCallback(async () => {
-    if (fraudRecorderRef.current || typeof MediaRecorder === 'undefined') return
+    if (fraudRecorderRef.current || typeof MediaRecorder === 'undefined' || harnessRuntime()) return
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       fraudStreamRef.current = stream
@@ -2807,6 +2814,26 @@ export default function InterviewPage() {
     setActiveSession, updateInterview, setPhase,
     addTranscript, speakText, runWarmup, runTour,
   ])
+
+  /* ── Interviewer test harness: the simulated candidate's clicks ── */
+  // Start (the candidate pressing "Start") and the on-screen Likert form are the
+  // only non-voice candidate actions; everything else goes through voice.
+  const harnessStartedRef = useRef(false)
+  useEffect(() => {
+    if (!harnessOn || harnessStartedRef.current || dbLoading || phase !== 'waiting' || !consentOk || !mediaOk || !interview || !candidate || !position) return
+    harnessStartedRef.current = true
+    harnessRuntime()?.event('harness_start', {})
+    void startInterview()
+  }, [harnessOn, dbLoading, phase, consentOk, mediaOk, interview, candidate, position, startInterview])
+  useEffect(() => {
+    if (!harnessOn || !cultureFitActive || !cultureFitItems.length) return
+    if (Object.keys(cultureFitAnswers).length < cultureFitItems.length) {
+      setCultureFitAnswers(Object.fromEntries(cultureFitItems.map((it) => [it.id, { value: 4, label: 'Agree' }])))
+      return
+    }
+    const t = setTimeout(() => { void submitCultureFit() }, 1200)
+    return () => clearTimeout(t)
+  }, [harnessOn, cultureFitActive, cultureFitItems, cultureFitAnswers, submitCultureFit])
 
   /* ── End Interview flow ───────────────────────────────────── */
   const END_CONFIRM_PHRASES = [
@@ -3293,7 +3320,9 @@ export default function InterviewPage() {
                 unchanged. Only the surrounding frame + status bar are presentation. */}
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div data-tour="video" style={{ flex: 1, minHeight: 0, position: 'relative', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--lv-border)', background: 'var(--lv-surface-sunken)', outline: tourHighlight === 'video' ? '2px solid var(--lv-brand)' : 'none', outlineOffset: 2, transition: 'outline 0.2s' }}>
-                <IntegrityMonitor interviewId={interviewId} active={true} variant="inline" onPresence={handlePresence} />
+                {harnessOn
+                  ? <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--lv-text-muted)' }}>Test harness: simulated candidate (camera off)</div>
+                  : <IntegrityMonitor interviewId={interviewId} active={true} variant="inline" onPresence={handlePresence} />}
               </div>
               {/* mic + privacy status */}
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 600, color: 'var(--lv-text-muted)' }}>

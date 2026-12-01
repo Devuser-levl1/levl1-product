@@ -1,0 +1,41 @@
+{
+  "id": "08-already-satisfies",
+  "name": "Already satisfies the location requirement",
+  "summary": "Already lives in the role's city; must not be asked to relocate there.",
+  "profile": {
+    "name": "Divya Nair",
+    "seniority": "mid",
+    "background": "5 years backend engineering.",
+    "location": "Bangalore",
+    "yearsExperience": 5,
+    "noticePeriod": "60 days"
+  },
+  "role": {
+    "preset": "backend-engineer",
+    "logistics": {
+      "location": "Bengaluru, India",
+      "workModes": [
+        "hybrid",
+        "onsite"
+      ],
+      "hybridDaysPerWeek": 3,
+      "relocation": "required",
+      "maxNoticeDays": 60
+    }
+  },
+  "knowledge": {
+    "default": "strong"
+  },
+  "traits": {
+    "mentionLocationEarly": true
+  },
+  "expect": {
+    "scoreBand": [
+      50,
+      100
+    ],
+    "focus": [
+      "memory"
+    ]
+  }
+}

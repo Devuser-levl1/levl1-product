@@ -1,0 +1,33 @@
+{
+  "id": "05-clarifier",
+  "name": "Constant clarifier",
+  "summary": "Often asks the interviewer to rephrase or give an example before answering.",
+  "profile": {
+    "name": "Karan Malhotra",
+    "seniority": "mid",
+    "background": "4 years building APIs; prefers concrete questions.",
+    "location": "Noida",
+    "yearsExperience": 4,
+    "noticePeriod": "30 days"
+  },
+  "role": {
+    "preset": "backend-engineer"
+  },
+  "knowledge": {
+    "default": "strong"
+  },
+  "traits": {
+    "clarify": {
+      "probability": 0.6
+    }
+  },
+  "expect": {
+    "scoreBand": [
+      50,
+      100
+    ],
+    "focus": [
+      "clarification"
+    ]
+  }
+}

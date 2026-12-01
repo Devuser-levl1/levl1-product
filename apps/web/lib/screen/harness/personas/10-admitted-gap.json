@@ -1,0 +1,36 @@
+{
+  "id": "10-admitted-gap",
+  "name": "Admitted gap",
+  "summary": "Honestly says 'I didn't own that' on some topics, but knows the adjacent, applied side.",
+  "profile": {
+    "name": "Priya Raman",
+    "seniority": "mid",
+    "background": "5 years as a backend developer; DevOps/infra was owned by a platform team.",
+    "location": "Mumbai",
+    "yearsExperience": 5,
+    "noticePeriod": "45 days"
+  },
+  "role": {
+    "preset": "backend-engineer"
+  },
+  "knowledge": {
+    "default": "strong",
+    "topics": {
+      "infrastructure, deployment, CI/CD, release gates, scaling setup": "admitted_gap"
+    }
+  },
+  "traits": {
+    "admitGap": {
+      "note": "On infra/deployment/scaling-setup questions, first say candidly you didn't own it (the platform team did). If then asked what you relied on it for or what went wrong, give real applied detail."
+    }
+  },
+  "expect": {
+    "scoreBand": [
+      35,
+      90
+    ],
+    "focus": [
+      "probe_before_penalty"
+    ]
+  }
+}

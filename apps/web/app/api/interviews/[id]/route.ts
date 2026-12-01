@@ -12,6 +12,8 @@ import { readCapturePolicy } from '@/lib/screen/privacy/policy'
 import { archiveAttempt, linkKeyError } from '@/lib/screen/recovery/server'
 import { recoveryState, retakePolicy, maxSelfRetakes } from '@/lib/screen/recovery/state'
 import { ensureReportAutomation, syncCandidateStage } from '@/lib/screen/report/lifecycle'
+import { isAdmin } from '@/lib/adminAuth'
+import type { NextRequest } from 'next/server'
 import { sanitizeFacts } from '@/lib/screen/session/facts'
 
 export const dynamic = 'force-dynamic'
@@ -86,6 +88,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       recovery: { state, selfRetake: retakePolicy() === 'self' && selfRetakesUsed < maxSelfRetakes() },
       // Sandbox only: the candidate context the admin seeded (same facts state the engine keeps).
       ...(interview.isSandbox ? { sandbox: { facts: sanitizeFacts((sandboxConfig as { facts?: unknown } | null)?.facts), label: (sandboxConfig as { label?: string } | null)?.label ?? null } } : {}),
+      // Interviewer test harness: only for a sandbox run opened by a platform admin.
+      ...(interview.isSandbox && (sandboxConfig as { harness?: unknown } | null)?.harness && isAdmin(req as NextRequest) ? { harness: (sandboxConfig as { harness: Record<string, unknown> }).harness } : {}),
     }))
   } catch (err) {
     console.error('GET /api/interviews/[id] error:', err)
@@ -117,7 +121,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
     const current = await prisma.interview.findUnique({
       where: { id: params.id },
-      select: { status: true, isDemo: true, startedAt: true, terminationReason: true, consentGiven: true, mediaConsentGiven: true, consentWithdrawnAt: true, position: { select: { agencyId: true } } },
+      select: { status: true, isDemo: true, isSandbox: true, startedAt: true, terminationReason: true, consentGiven: true, mediaConsentGiven: true, consentWithdrawnAt: true, position: { select: { agencyId: true } } },
     })
     if (!current) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const isRecruiter = !!session && current.position.agencyId === session.agencyId
@@ -179,7 +183,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     // Interview state → candidate pipeline stage + report (server-side, never
     // dependent on the candidate's tab). Report generation itself is started by
     // the room and guaranteed by the in-process safety net (lifecycle.ts).
-    if (data.status && data.status !== current.status && !current.isDemo) {
+    if (data.status && data.status !== current.status && (!current.isDemo || current.isSandbox)) {
       await syncCandidateStage(params.id, data.status as string, (data.completedAt as Date | undefined) ?? new Date())
     }
     ensureReportAutomation()
