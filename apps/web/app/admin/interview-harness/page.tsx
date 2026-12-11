@@ -12,7 +12,7 @@ import { Shell, SectionTitle, Card } from '../ui'
 
 interface PersonaRow { id: string; name: string; summary: string; scoreBand: [number, number]; focus: string[] }
 interface Result { id: string; label: string; status: 'pass' | 'fail' | 'skip'; method: string; detail: string; turn?: number; excerpt?: string }
-interface RunState { personaId: string; interviewId?: string; seed?: string; stage: 'queued' | 'starting' | 'interviewing' | 'reporting' | 'assessing' | 'done' | 'error'; error?: string; summary?: { pass: boolean; passed: number; total: number; failed: string[]; score: number | null }; results?: Result[]; startedAt?: number }
+interface RunState { personaId: string; interviewId?: string; seed?: string; url?: string; stage: 'queued' | 'starting' | 'interviewing' | 'reporting' | 'assessing' | 'done' | 'error'; error?: string; summary?: { pass: boolean; passed: number; total: number; failed: string[]; score: number | null }; results?: Result[]; startedAt?: number }
 
 const RUN_TIMEOUT_MS = 25 * 60_000
 const REPORT_WAIT_MS = 5 * 60_000
@@ -28,6 +28,10 @@ export default function HarnessPage() {
   const [enabled, setEnabled] = useState(true)
   const [selected, setSelected] = useState<Record<string, boolean>>({})
   const [concurrency, setConcurrency] = useState(2)
+  // production = full candidate flow (sandbox); demo = exactly the public demo gallery's flow
+  const [mode, setMode] = useState<'production' | 'demo'>('production')
+  const modeRef = useRef<'production' | 'demo'>('production')
+  modeRef.current = mode
   const [runs, setRuns] = useState<RunState[]>([])
   const [running, setRunning] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
@@ -52,9 +56,9 @@ export default function HarnessPage() {
   const runOne = useCallback(async (personaId: string) => {
     update(personaId, { stage: 'starting', startedAt: Date.now() })
     try {
-      const c = await fetch('/api/admin/harness', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ personaId }) }).then((r) => r.json())
+      const c = await fetch('/api/admin/harness', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ personaId, mode: modeRef.current }) }).then((r) => r.json())
       if (!c.interviewId) throw new Error(c.error || 'could not create run')
-      update(personaId, { interviewId: c.interviewId, seed: c.seed, stage: 'interviewing' })
+      update(personaId, { interviewId: c.interviewId, seed: c.seed, url: c.url, stage: 'interviewing' })
       const finished = await new Promise<boolean>((resolve) => {
         doneWaiters.current.set(c.interviewId, () => resolve(true))
         setTimeout(() => resolve(false), RUN_TIMEOUT_MS)
@@ -96,6 +100,7 @@ export default function HarnessPage() {
     const q = new URLSearchParams(window.location.search)
     const auto = q.get('auto')
     if (!auto) return
+    if (q.get('mode') === 'demo') { modeRef.current = 'demo'; setMode('demo') }
     const ids = auto === 'all' ? personas.map((p) => p.id) : auto.split(',').filter((id) => personas.some((p) => p.id === id))
     void runSuite(ids, Number(q.get('concurrency')) || 2)
   }, [personas, running, runs.length, runSuite])
@@ -131,6 +136,12 @@ export default function HarnessPage() {
                 style={{ background: 'var(--lv-brand)', color: 'var(--lv-text)', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: 14, fontWeight: 700, cursor: running ? 'default' : 'pointer', opacity: running ? 0.6 : 1 }}>
                 {running ? `Running… ${finished}/${runs.length}` : `Run ${Object.values(selected).filter(Boolean).length} persona(s)`}
               </button>
+              <label style={{ fontSize: 13, color: 'var(--lv-text-muted)' }}>Run as{' '}
+                <select value={mode} disabled={running} onChange={(e) => setMode(e.target.value as 'production' | 'demo')} style={{ background: 'var(--lv-surface)', color: 'var(--lv-text-body)', border: '1px solid var(--lv-border-control)', borderRadius: 6 }}>
+                  <option value="production">Candidate interview (production flow)</option>
+                  <option value="demo">Public demo (demo-gallery flow)</option>
+                </select>
+              </label>
               <label style={{ fontSize: 13, color: 'var(--lv-text-muted)' }}>In parallel{' '}
                 <select value={concurrency} disabled={running} onChange={(e) => setConcurrency(Number(e.target.value))} style={{ background: 'var(--lv-surface)', color: 'var(--lv-text-body)', border: '1px solid var(--lv-border)', borderRadius: 6 }}>
                   {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
@@ -144,7 +155,7 @@ export default function HarnessPage() {
       {runs.length > 0 && (
         <>
           <SectionTitle>
-            Results: {passed}/{runs.length} personas passed{failingAssertions.length ? ` · failing: ${failingAssertions.join(', ')}` : ''}
+            Results ({mode === 'demo' ? 'public demo flow' : 'candidate flow'}): {passed}/{runs.length} personas passed{failingAssertions.length ? ` · failing: ${failingAssertions.join(', ')}` : ''}
           </SectionTitle>
           <Card>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -187,7 +198,7 @@ export default function HarnessPage() {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}>
         {runs.filter((r) => r.interviewId && (r.stage === 'interviewing' || r.stage === 'reporting')).map((r) => (
           <div key={r.interviewId} style={{ width: 320, height: 200, overflow: 'hidden', border: '1px solid var(--lv-border)', borderRadius: 6 }}>
-            <iframe title={`harness ${r.personaId}`} src={`/interview/${r.interviewId}?harness=1`} style={{ width: 1280, height: 800, border: 0, transform: 'scale(0.25)', transformOrigin: '0 0' }} />
+            <iframe title={`harness ${r.personaId}`} src={r.url ?? `/interview/${r.interviewId}?harness=1`} style={{ width: 1280, height: 800, border: 0, transform: 'scale(0.25)', transformOrigin: '0 0' }} />
           </div>
         ))}
       </div>

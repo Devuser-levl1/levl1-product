@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getDemoPersona } from '@/lib/screen/demo/personas'
-import { demoWorkSample } from '@/lib/screen/demo/work-sample'
-import { DEFAULT_VOICE_KEY } from '@/lib/voiceOptions'
+import { createDemoSession } from '@/lib/screen/demo/create'
 import { sweepStaleDemoData } from '@/lib/screen/demo/cleanup'
 import { normalizeEmail, businessEmailError } from '@/lib/screen/auth/email'
 import { getDemoAgencyId, notifySales, checkDemoRate, recordDemoStart, requestIp } from '@/lib/screen/demo/lead'
@@ -42,49 +41,9 @@ export async function POST(req: NextRequest) {
 
     const agencyId = await getDemoAgencyId()
 
-    // Fresh, isolated demo Position with the SHORT demo duration (decoupled from
-    // the 30-min production envelope) and pre-approved status (single-approver
-    // default already satisfied for demos). Same room + engine as a real
-    // interview: technical mode + an approved work sample → the Monaco + Judge0
-    // IDE and observe-and-defend run exactly as in production.
-    const workSample = demoWorkSample(persona)
-    const position = await prisma.position.create({
-      data: {
-        agencyId, isDemo: true,
-        title: persona.title, company: 'Levl1 Demo', experienceLevel: 'mid',
-        roleType: 'IC', techStack: persona.skills, status: 'active',
-        interviewDuration: persona.durationMin,
-        // The default interviewer (Ananya) — was 'neutral', which isn't a voice key.
-        voiceAccent: DEFAULT_VOICE_KEY,
-        ...(workSample ? { interviewMode: 'technical', workSampleTask: workSample as never } : {}),
-        jdText: persona.jdText, jdSource: 'generated',
-        techLeadApproved: true, hrApproved: true, rubricApproved: true,
-      },
-    })
-
-    await prisma.questionSet.create({
-      data: {
-        positionId: position.id,
-        technicalQuestions: persona.questions.technical as never,
-        scenarioQuestions: persona.questions.scenario as never,
-        behavioralQuestions: persona.questions.behavioral as never,
-        eqQuestions: persona.questions.eq as never,
-        whiteboardQuestions: persona.questions.whiteboard as never,
-        timeAllocation: { totalMinutes: persona.durationMin } as never,
-      },
-    })
-
-    // Use the captured lead identity on the (ephemeral) demo candidate.
-    const candidate = await prisma.candidate.create({
-      data: { name, email, positionId: position.id, isDemo: true, topSkills: persona.skills, status: 'pending' },
-    })
-
-    // Consent is NOT pre-filled: the prospect sees the same consent + capture
-    // notice in the room as a real candidate (both are recorded in the audit log).
-    const interview = await prisma.interview.create({
-      data: { candidateId: candidate.id, positionId: position.id, isDemo: true, status: 'scheduled', duration: persona.durationMin },
-    })
-    await prisma.interviewToken.create({ data: { interviewId: interview.id, expiresAt: new Date(Date.now() + 2 * 3600_000) } })
+    // Same builder the interviewer test harness uses (demo mode) — one definition.
+    const { interviewId } = await createDemoSession({ persona, agencyId, name, email })
+    const interview = { id: interviewId }
 
     // Persist the LEAD (sales artifact) — survives the ephemeral demo cleanup.
     await prisma.demoLead.create({ data: { name, email, personaSlug: persona.slug, marketingConsent, interviewId: interview.id, requestIp: ip } }).catch((e) => console.error('[demo/start] lead capture failed:', e instanceof Error ? e.message : e))

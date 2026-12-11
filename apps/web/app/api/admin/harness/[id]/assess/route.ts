@@ -18,12 +18,12 @@ export const maxDuration = 120
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const denied = requireAdmin(req); if (denied) return denied
   const iv = await prisma.interview.findFirst({
-    where: { id: params.id, isSandbox: true },
+    where: { id: params.id, isDemo: true },
     select: { id: true, status: true, terminationReason: true, reportStatus: true, reportError: true, questionResponses: true, sandboxConfig: true,
       candidate: { select: { status: true, report: { select: { overallScore: true } } } }, position: { select: { logistics: true } } },
   })
   const cfg = (iv?.sandboxConfig ?? null) as Record<string, unknown> | null
-  const h = cfg?.harness as { personaId?: string; seed?: string; log?: Ev[] } | undefined
+  const h = cfg?.harness as { personaId?: string; seed?: string; mode?: string; log?: Ev[] } | undefined
   if (!iv || !h?.personaId) return NextResponse.json({ error: 'Not a harness run' }, { status: 404 })
   const persona = getPersona(h.personaId)
   if (!persona) return NextResponse.json({ error: 'Unknown persona' }, { status: 404 })
@@ -34,6 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     log, questionResponses: openArray(iv.questionResponses),
     interview: { status: iv.status, terminationReason: iv.terminationReason, reportStatus: iv.reportStatus, reportError: iv.reportError },
     candidateStatus: iv.candidate.status, report: iv.candidate.report, roleLocation: readLogisticsConfig(iv.position.logistics).location,
+    mode: h.mode === 'demo' ? 'demo' : 'production',
   })
 
   // Judged checks.
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const counted = results.filter((r) => r.status !== 'skip')
   const failed = counted.filter((r) => r.status === 'fail')
   const summary = { pass: failed.length === 0, passed: counted.length - failed.length, total: counted.length, failed: failed.map((r) => r.id), score: iv.candidate.report?.overallScore ?? null }
-  const result = { at: new Date().toISOString(), persona: { id: persona.id, name: persona.name }, summary, results }
+  const result = { at: new Date().toISOString(), persona: { id: persona.id, name: persona.name }, mode: h.mode ?? 'production', summary, results }
   await prisma.interview.update({ where: { id: iv.id }, data: { sandboxConfig: { ...cfg, harness: { ...h, result } } as unknown as Prisma.InputJsonValue } })
   return NextResponse.json(result)
 }

@@ -36,3 +36,21 @@ export async function runReportSweep(opts: { agencyId?: string; limit?: number }
   }
   return { attempted, skipped: false }
 }
+
+/**
+ * Generate one interview's report now, in the background of this request,
+ * from server-persisted data (idempotent: generate-report claims the run, so a
+ * generation already in flight is left alone). Never throws.
+ */
+export async function generateReportNow(interviewId: string): Promise<void> {
+  try {
+    const input = await serverReportInput(interviewId)
+    if (!input) return
+    const res = await generateReport(new NextRequest('http://internal/api/generate-report', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+    }))
+    if (!res.ok && res.status !== 409) console.warn('[report-now] generation failed for', interviewId, res.status)
+  } catch (e) {
+    await markReport(interviewId, 'failed', e instanceof Error ? e.message : String(e))
+  }
+}

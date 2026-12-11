@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getDemoPersona, DEMO_PERSONAS } from '@/lib/screen/demo/personas'
 import { demoWorkSample } from '@/lib/screen/demo/work-sample'
@@ -145,7 +145,8 @@ export async function createSandboxRun(input: SandboxInput, actor: string) {
 /** Sandbox runs are throwaway: delete those older than the TTL (default 24h). */
 export async function sweepSandbox() {
   const cutoff = new Date(Date.now() - ttlHours() * 3600_000)
-  const stale = await prisma.interview.findMany({ where: { isSandbox: true, createdAt: { lt: cutoff } }, select: { id: true, candidateId: true, positionId: true }, take: 50 })
+  // Sandbox runs + harness demo-mode runs (isDemo, not isSandbox, but tagged with sandboxConfig).
+  const stale = await prisma.interview.findMany({ where: { createdAt: { lt: cutoff }, OR: [{ isSandbox: true }, { isDemo: true, sandboxConfig: { not: Prisma.DbNull } }] }, select: { id: true, candidateId: true, positionId: true }, take: 50 })
   for (const iv of stale) await deleteSandboxRun(iv)
   return stale.length
 }

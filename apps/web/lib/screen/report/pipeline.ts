@@ -21,6 +21,8 @@ export const MAX_AUTO_ATTEMPTS = 6
 export const retryBackoffMs = (attempts: number) => Math.min(60, 5 * 2 ** Math.max(0, attempts - 1)) * 60_000
 /** Don't race the live client: the room starts its own generation right after the closing line. */
 const SETTLE_MS = 3 * 60_000
+/** Demo runs: the prospect is on the report page — step in after 45 s, not 3 min. */
+export const DEMO_SETTLE_MS = 45_000
 /** A 'generating' row older than this is treated as dead (process restarted mid-call). */
 const STUCK_MS = 10 * 60_000
 /** An in_progress interview with no heartbeat for this long was abandoned (tab closed, etc). */
@@ -105,7 +107,9 @@ export async function serverReportInput(interviewId: string) {
 /**
  * Interviews that should have a report but don't. Also closes out abandoned
  * sessions (no heartbeat for ABANDON_MS) as ABANDONED so they get one too.
- * Consent-withdrawn sessions are never scored. Demo runs are excluded.
+ * Consent-withdrawn sessions are never scored. Demo runs (public gallery,
+ * sandbox, harness) are included with a shorter settle: a prospect is waiting
+ * on the report page, and the demo report is the conversion moment.
  */
 export async function findPendingReports(opts: { agencyId?: string; limit?: number } = {}): Promise<string[]> {
   const now = Date.now()
@@ -141,6 +145,20 @@ export async function findPendingReports(opts: { agencyId?: string; limit?: numb
     orderBy: { completedAt: 'asc' },
     take: 50,
   })
+  // 2b. Demo runs: same rules, shorter settle, only while the demo still exists
+  //     (demo data is ephemeral — swept after an hour). Not agency-scoped.
+  const demos = opts.agencyId ? [] : await prisma.interview.findMany({
+    where: {
+      isDemo: true, status: 'completed',
+      completedAt: { lt: new Date(now - DEMO_SETTLE_MS), gt: new Date(now - 55 * 60_000) },
+      OR: [{ terminationReason: null }, { terminationReason: { not: TERMINATION_REASONS.CONSENT_WITHDRAWN } }],
+      candidate: { report: null },
+      reportAttempts: { lt: MAX_AUTO_ATTEMPTS },
+    },
+    select: { id: true, reportStatus: true, reportUpdatedAt: true, reportAttempts: true },
+    orderBy: { completedAt: 'asc' },
+    take: 20,
+  })
   // 3. RETAKES: the candidate still has the previous attempt's report, so
   //    "report: null" misses a retake whose own report failed. A report older
   //    than the interview's latest completion is stale → regenerate.
@@ -150,7 +168,8 @@ export async function findPendingReports(opts: { agencyId?: string; limit?: numb
     r.reportStatus === 'generating' ? (!r.reportUpdatedAt || now - r.reportUpdatedAt.getTime() > STUCK_MS)
       : r.reportStatus === 'failed' ? (!r.reportUpdatedAt || now - r.reportUpdatedAt.getTime() > retryBackoffMs(r.reportAttempts))
       : true
-  const ids = new Set(rows.filter(due).map((r) => r.id))
+  // Demos first — someone is watching that report page right now.
+  const ids = new Set([...demos.filter(due).map((r) => r.id), ...rows.filter(due).map((r) => r.id)])
   for (const s of stale2) if (due(s)) ids.add(s.id)
   return Array.from(ids).slice(0, opts.limit ?? 5)
 }

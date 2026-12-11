@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   if (!harnessEnabled()) return NextResponse.json({ error: 'harness disabled' }, { status: 403 })
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
   const interviewId = typeof body.interviewId === 'string' ? body.interviewId : ''
-  const iv = await prisma.interview.findFirst({ where: { id: interviewId, isSandbox: true }, select: { sandboxConfig: true } })
+  const iv = await prisma.interview.findFirst({ where: { id: interviewId, isDemo: true }, select: { sandboxConfig: true } })
   const h = (iv?.sandboxConfig as { harness?: { personaId?: string; seed?: string } } | null)?.harness
   if (!iv || !h?.personaId || !h.seed) return NextResponse.json({ error: 'not a harness run' }, { status: 404 })
   const persona = getPersona(h.personaId)

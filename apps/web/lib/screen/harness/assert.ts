@@ -20,6 +20,8 @@ export interface RunFacts {
   candidateStatus: string
   report: { overallScore: number } | null
   roleLocation?: string
+  /** 'demo' = the public demo-gallery flow (no pipeline stage by design). */
+  mode?: 'production' | 'demo'
 }
 
 export const ASSERTIONS: Record<string, string> = {
@@ -180,9 +182,9 @@ export function runAssertions(p: Persona, f: RunFacts): AssertionResult[] {
   {
     const probs: string[] = []
     if (f.interview.status !== 'completed') probs.push(`interview status is "${f.interview.status}"`)
-    if (f.candidateStatus !== 'completed') probs.push(`candidate stage is "${f.candidateStatus}"`)
+    if (f.mode !== 'demo' && f.candidateStatus !== 'completed') probs.push(`candidate stage is "${f.candidateStatus}"`)
     if (!f.report) probs.push(`no report (reportStatus ${f.interview.reportStatus ?? 'null'}${f.interview.reportError ? `: ${clip(f.interview.reportError, 120)}` : ''})`)
-    out.push(probs.length ? r('completion_downstream', 'fail', `Downstream incomplete: ${probs.join('; ')}.`) : r('completion_downstream', 'pass', 'Completed, stage moved to Completed, report generated.'))
+    out.push(probs.length ? r('completion_downstream', 'fail', `Downstream incomplete: ${probs.join('; ')}.`) : r('completion_downstream', 'pass', f.mode === 'demo' ? 'Demo completed and its report was generated.' : 'Completed, stage moved to Completed, report generated.'))
   }
 
   // ── scoring_band ───────────────────────────────────────────────────────

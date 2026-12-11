@@ -66,6 +66,9 @@ export default function ReportPage() {
   const { reports, candidates, updateCandidate, addReport } = useAppStore()
   const [generating, setGenerating] = useState(false)
   const [loadingFromDb, setLoadingFromDb] = useState(false)
+  // Demo view (?demo=1): read after mount so server and client markup match.
+  const [demoView, setDemoView] = useState(false)
+  useEffect(() => { setDemoView(new URLSearchParams(window.location.search).get('demo') === '1') }, [])
 
   const report = reports[interviewId]
   const candidate = candidates.find((c) => c.interviewId === interviewId)
@@ -88,9 +91,11 @@ export default function ReportPage() {
     const isDemo = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === '1'
     let alive = true
     setLoadingFromDb(true)
-    // Demo reports are generated async right as the interview ends, so the first
-    // fetch can race ahead of generation — poll a few times on 404 before giving up.
-    const MAX_TRIES = isDemo ? 10 : 1
+    // Demo reports are generated async as the interview ends (scoring takes about
+    // a minute), so a demo polls for up to ~4 minutes. Each poll of a finished
+    // demo without a report also makes the server start one (never browser-only).
+    const MAX_TRIES = isDemo ? 70 : 1
+    const DEMO_POLL_MS = 3500
     const load = (attempt: number) => {
       fetch(`/api/reports/interview/${interviewId}`)
         .then((res) => {
@@ -109,14 +114,14 @@ export default function ReportPage() {
             if (c) updateCandidate(c.id, { reportGenerated: true })
             setLoadingFromDb(false)
           } else if (attempt < MAX_TRIES) {
-            setTimeout(() => { if (alive) load(attempt + 1) }, 2500)
+            setTimeout(() => { if (alive) load(attempt + 1) }, DEMO_POLL_MS)
           } else {
             setLoadingFromDb(false)
           }
         })
         .catch(() => {
           if (!alive) return
-          if (attempt < MAX_TRIES) setTimeout(() => { if (alive) load(attempt + 1) }, 2500)
+          if (attempt < MAX_TRIES) setTimeout(() => { if (alive) load(attempt + 1) }, DEMO_POLL_MS)
           else setLoadingFromDb(false)
         })
     }
@@ -160,7 +165,7 @@ export default function ReportPage() {
   function rejectCandidate() { if (candidate) { updateCandidate(candidate.id, { status: 'cancelled' }); toast.success('Candidate marked as rejected') } }
 
   if (loadingFromDb) {
-    return <Centered><LoadingBlock label="Loading report…" /></Centered>
+    return <Centered><LoadingBlock label={demoView ? 'Preparing your evidence report… scoring usually takes about a minute.' : 'Loading report…'} /></Centered>
   }
   if (!report) {
     return (

@@ -6,7 +6,7 @@ import { requireAdmin } from '@/lib/adminAuth'
 export const dynamic = 'force-dynamic'
 
 const harnessRun = (id: string) => prisma.interview.findFirst({
-  where: { id, isSandbox: true }, select: { id: true, status: true, reportStatus: true, reportError: true, sandboxConfig: true, candidate: { select: { status: true, report: { select: { overallScore: true } } } } },
+  where: { id, isDemo: true }, select: { id: true, status: true, reportStatus: true, reportError: true, sandboxConfig: true, candidate: { select: { status: true, report: { select: { overallScore: true } } } } },
 })
 
 // GET — where a harness run is (for the runner to wait on the report).

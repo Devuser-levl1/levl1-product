@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 
 // ── Ephemeral demo cleanup (Screen-scoped) ─────────────────────────────────
@@ -26,7 +27,8 @@ export async function sweepStaleDemoData(ttlMinutes = 60) {
   const cutoff = new Date(Date.now() - ttlMinutes * 60_000)
   const stale = await prisma.interview.findMany({
     // Sandbox runs (also isDemo) have their own, longer TTL — see lib/screen/sandbox.
-    where: { isDemo: true, isSandbox: false, createdAt: { lt: cutoff } },
+    // Harness demo runs carry sandboxConfig and live on the sandbox TTL instead.
+    where: { isDemo: true, isSandbox: false, sandboxConfig: { equals: Prisma.DbNull }, createdAt: { lt: cutoff } },
     select: { id: true, candidateId: true, positionId: true },
   })
   for (const iv of stale) await deleteDemoSession(iv.candidateId, iv.positionId, iv.id)

@@ -4,6 +4,11 @@ import { effectiveInterviewMinutes } from '@/lib/screen/session/duration'
 import { summarizeIntegrity } from '@/lib/screen/integrity/summary'
 import { getSessionFromRequest } from '@/lib/auth'
 import { isAdmin } from '@/lib/adminAuth'
+import { generateReportNow } from '@/lib/screen/report/sweep'
+import { ensureReportAutomation } from '@/lib/screen/report/lifecycle'
+
+/** Give the room's own report call a head start before the server steps in. */
+const DEMO_KICK_AFTER_MS = 20_000
 import { openArray, openText, revealEvents } from '@/lib/screen/privacy/fields'
 import { digest, type TimelineEvent } from '@/lib/screen/workspace/timeline'
 import { sanitizeTask } from '@/lib/screen/workspace/task'
@@ -53,7 +58,17 @@ export async function GET(
 
     const { candidate } = interview
     if (!candidate?.report) {
-      return NextResponse.json({ error: 'Report not found' }, { status: 404 })
+      // Demo report page (a prospect is waiting): if the demo finished but no
+      // report exists, start it now from the server's copy of the interview —
+      // never depend only on the prospect's browser. Idempotent (claimed run).
+      if (interview.isDemo && interview.status === 'completed' && interview.completedAt
+        && Date.now() - interview.completedAt.getTime() > DEMO_KICK_AFTER_MS
+        && interview.terminationReason !== 'CONSENT_WITHDRAWN'
+        && !(interview.reportStatus === 'generating' && interview.reportUpdatedAt && Date.now() - interview.reportUpdatedAt.getTime() < 10 * 60_000)) {
+        ensureReportAutomation()
+        void generateReportNow(interview.id)
+      }
+      return NextResponse.json({ error: 'Report not found', pending: interview.status === 'completed', reportStatus: interview.reportStatus }, { status: 404 })
     }
 
     const r = candidate.report
