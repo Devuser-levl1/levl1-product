@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getDemoPersona, DEMO_PERSONAS } from '@/lib/screen/demo/personas'
 import { demoWorkSample } from '@/lib/screen/demo/work-sample'
+import { demoPositionFields, demoQuestionSetFields } from '@/lib/screen/demo/position'
 import { deleteDemoSession } from '@/lib/screen/demo/cleanup'
 import { DEFAULT_VOICE_KEY, VOICE_OPTIONS } from '@/lib/voiceOptions'
 import { PRODUCTION_INTERVIEW_MINUTES } from '@/lib/screen/session/duration'
@@ -23,6 +24,11 @@ export const sandboxEnabled = () => (process.env.INTERVIEW_SANDBOX_ENABLED ?? '1
 const ttlHours = () => { const n = Number(process.env.INTERVIEW_SANDBOX_TTL_HOURS); return Number.isFinite(n) && n >= 1 && n <= 24 * 14 ? n : 24 }
 /** Short run: ~3 questions, no work sample — for fast iteration. */
 export const SANDBOX_SHORT_MINUTES = 15
+/** Run lengths. "demo" = exactly the public demo gallery's interview (preset
+ *  roles only): same position/question set builder, demo duration, and the
+ *  room's demo flow (no logistics / culture-fit) — so the harness tests what
+ *  prospects actually get. */
+export type SandboxLength = 'short' | 'full' | 'demo'
 
 export async function sandboxAgencyId(): Promise<string> {
   const existing = await prisma.agency.findFirst({ where: { name: SANDBOX_AGENCY_NAME }, select: { id: true } })
@@ -37,7 +43,7 @@ export interface SandboxInput {
   location?: string
   yearsExperience?: number | null
   noticePeriod?: string
-  length: 'short' | 'full'
+  length: SandboxLength
   voice?: string
   /** Harness: role logistics constraints (Position.logistics) and extra sandboxConfig. */
   logistics?: Record<string, unknown>
@@ -53,6 +59,7 @@ export function parseSandboxInput(raw: unknown): SandboxInput | { error: string 
     ? { type: 'position' as const, id: src.id }
     : { type: 'persona' as const, slug: str(src.slug, 60) || 'backend-engineer' }
   if (source.type === 'persona' && !getDemoPersona(source.slug)) return { error: 'Unknown preset role' }
+  if (o.length === 'demo' && source.type !== 'persona') return { error: 'The demo length is only available for preset roles' }
   const years = o.yearsExperience === '' || o.yearsExperience == null ? null : Number(o.yearsExperience)
   const voice = str(o.voice, 40)
   return {
@@ -61,7 +68,7 @@ export function parseSandboxInput(raw: unknown): SandboxInput | { error: string 
     location: str(o.location),
     yearsExperience: years != null && Number.isFinite(years) && years >= 0 && years <= 60 ? years : null,
     noticePeriod: str(o.noticePeriod, 60),
-    length: o.length === 'full' ? 'full' : 'short',
+    length: o.length === 'full' ? 'full' : o.length === 'demo' ? 'demo' : 'short',
     voice: VOICE_OPTIONS.some((v) => v.key === voice) ? voice : DEFAULT_VOICE_KEY,
   }
 }
@@ -72,6 +79,7 @@ const shortQs = (arr: unknown, n: number) => (Array.isArray(arr) ? arr.slice(0, 
 export async function createSandboxRun(input: SandboxInput, actor: string) {
   await sweepSandbox().catch(() => {})
   const agencyId = await sandboxAgencyId()
+  if (input.length === 'demo') return createDemoShapedRun(input, actor)
   const short = input.length === 'short'
   const minutes = short ? SANDBOX_SHORT_MINUTES : PRODUCTION_INTERVIEW_MINUTES
   let label = ''
@@ -124,6 +132,24 @@ export async function createSandboxRun(input: SandboxInput, actor: string) {
     },
   })
 
+  return createRunInterview(input, actor, position, minutes, label)
+}
+
+/** "demo" length: the public demo gallery's interview, built by the SAME code as /api/demo/start. */
+async function createDemoShapedRun(input: SandboxInput, actor: string) {
+  if (input.source.type !== 'persona') throw new Error('The demo length is only available for preset roles')
+  const p = getDemoPersona(input.source.slug)
+  if (!p) throw new Error('Unknown preset role')
+  const agencyId = await sandboxAgencyId()
+  const label = `${p.title} (public demo)`
+  const position = await prisma.position.create({
+    data: { agencyId, isDemo: true, company: 'Levl1 Sandbox', ...demoPositionFields(p, input.voice) },
+  })
+  await prisma.questionSet.create({ data: { positionId: position.id, ...demoQuestionSetFields(p) } })
+  return createRunInterview(input, actor, position, p.durationMin, label)
+}
+
+async function createRunInterview(input: SandboxInput, actor: string, position: { id: string; techStack: string[] }, minutes: number, label: string) {
   const facts: CandidateFacts = sanitizeFacts({ location: input.location, yearsExperience: input.yearsExperience, noticePeriod: input.noticePeriod })
   const stamp = Date.now().toString(36)
   const candidate = await prisma.candidate.create({

@@ -1,0 +1,40 @@
+{
+  "id": "11-public-demo",
+  "name": "Public demo (prospect flow)",
+  "summary": "The demo gallery's exact interview: 12-min clock, two spoken questions, then the task (not submitted by the harness), time-up close.",
+  "profile": {
+    "name": "Maya Fernandes",
+    "seniority": "mid",
+    "background": "Engineering manager evaluating Levl1; 6 years as a backend engineer before moving into management.",
+    "location": "Bengaluru",
+    "yearsExperience": 6,
+    "noticePeriod": "30 days"
+  },
+  "role": {
+    "preset": "backend-engineer",
+    "length": "demo"
+  },
+  "knowledge": {
+    "default": "strong"
+  },
+  "traits": {
+    "pauses": {
+      "probability": 0.4,
+      "minMs": 1000,
+      "maxMs": 2200,
+      "style": "mid"
+    },
+    "closingQuestion": "How does the report decide what to probe next?"
+  },
+  "expect": {
+    "scoreBand": [
+      30,
+      100
+    ],
+    "focus": [
+      "one_question",
+      "no_cutoffs",
+      "graceful_close"
+    ]
+  }
+}

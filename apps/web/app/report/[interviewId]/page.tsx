@@ -58,6 +58,12 @@ interface ReportPayload {
   insufficientEvidence?: boolean
 }
 
+// Demo report wait (see the polling effect): ~3 min total; the page asks the
+// server to (re)generate at ~20 s and again at ~100 s if no report exists yet.
+const DEMO_REPORT_POLL_MS = 2500
+const DEMO_REPORT_MAX_TRIES = 72
+const DEMO_REPORT_KICK_AT = [8, 40]
+
 export default function ReportPage() {
   const params = useParams()
   const router = useRouter()
@@ -89,9 +95,18 @@ export default function ReportPage() {
     let alive = true
     setLoadingFromDb(true)
     // Demo reports are generated async right as the interview ends, so the first
-    // fetch can race ahead of generation — poll a few times on 404 before giving up.
-    const MAX_TRIES = isDemo ? 10 : 1
+    // fetch can race ahead of generation. Demo runs are excluded from the server
+    // safety net (lib/screen/report/pipeline.ts), and a deep scoring call can
+    // take well over the old 25 s window — so the prospect's page IS the
+    // backstop: poll for ~3 min, and if nothing has appeared, ask the server to
+    // build the report from what it persisted (409 = already generating; fine).
+    const MAX_TRIES = isDemo ? DEMO_REPORT_MAX_TRIES : 1
+    const kickServer = () => {
+      fetch('/api/generate-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ interviewId }) })
+        .catch(() => { /* polling continues either way */ })
+    }
     const load = (attempt: number) => {
+      if (isDemo && DEMO_REPORT_KICK_AT.includes(attempt)) kickServer()
       fetch(`/api/reports/interview/${interviewId}`)
         .then((res) => {
           // Signed out (e.g. clicked the report email) → log in, then come back here.
@@ -109,14 +124,14 @@ export default function ReportPage() {
             if (c) updateCandidate(c.id, { reportGenerated: true })
             setLoadingFromDb(false)
           } else if (attempt < MAX_TRIES) {
-            setTimeout(() => { if (alive) load(attempt + 1) }, 2500)
+            setTimeout(() => { if (alive) load(attempt + 1) }, DEMO_REPORT_POLL_MS)
           } else {
             setLoadingFromDb(false)
           }
         })
         .catch(() => {
           if (!alive) return
-          if (attempt < MAX_TRIES) setTimeout(() => { if (alive) load(attempt + 1) }, 2500)
+          if (attempt < MAX_TRIES) setTimeout(() => { if (alive) load(attempt + 1) }, DEMO_REPORT_POLL_MS)
           else setLoadingFromDb(false)
         })
     }
@@ -160,7 +175,8 @@ export default function ReportPage() {
   function rejectCandidate() { if (candidate) { updateCandidate(candidate.id, { status: 'cancelled' }); toast.success('Candidate marked as rejected') } }
 
   if (loadingFromDb) {
-    return <Centered><LoadingBlock label="Loading report…" /></Centered>
+    const demoWait = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === '1'
+    return <Centered><LoadingBlock label={demoWait ? 'Scoring your interview — this usually takes under a minute…' : 'Loading report…'} /></Centered>
   }
   if (!report) {
     return (

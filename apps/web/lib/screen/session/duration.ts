@@ -17,7 +17,7 @@
 // time-up gate (single clean wrap-up) enforces it.
 //
 // IMPORTANT: production envelope only. NOT shared with the demo gallery
-// (Build 05), whose short ~5–8 min taste lives in lib/screen/demo/personas.ts.
+// (Build 05), whose short taste (DEMO_TECH_MINUTES) lives in lib/screen/demo/personas.ts.
 // Keep them decoupled — do not import one for the other.
 
 const DEFAULT_MINUTES = 30

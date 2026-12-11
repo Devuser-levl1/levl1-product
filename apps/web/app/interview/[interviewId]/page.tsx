@@ -450,6 +450,11 @@ export default function InterviewPage() {
         // flow (logistics, culture-fit…); they only skip billing.
         isSandboxRef.current = !!data.isSandbox
         isDemoRef.current = !!data.isDemo && !data.isSandbox  // Build 05: demo runs must not bill usage
+        // Demo FLOW (segments: no logistics / culture-fit) — public demos, plus a
+        // sandbox "demo" run so the test harness exercises the prospect's flow.
+        // Kept apart from isDemoRef, which also drives demo-only hygiene (cleanup
+        // beacon, sample-report screen) that must never touch a sandbox run.
+        demoFlowRef.current = isDemoRef.current || !!data.sandbox?.demoFlow
         // Interviewer test harness (admin sandbox only — the server only sends
         // this to a platform admin): simulated candidate at the I/O edges.
         if (data.harness) { installHarness({ ...(data.harness as HarnessConfig), interviewId }); setHarnessOn(true) }
@@ -644,6 +649,7 @@ export default function InterviewPage() {
   const warmupActiveRef = useRef(false)
   const warmupCaptureRef = useRef<((text: string) => void) | null>(null)
   const isDemoRef = useRef(false)  // demo-gallery run (Build 05) — never bills usage
+  const demoFlowRef = useRef(false)  // demo segment flow (public demo or sandbox "demo" run)
   const isSandboxRef = useRef(false)  // admin test sandbox — production flow, never bills usage
   const [sandboxLabel, setSandboxLabel] = useState<string | null>(null)
   const [harnessOn, setHarnessOn] = useState(false)   // interviewer test harness run
@@ -1935,7 +1941,7 @@ export default function InterviewPage() {
     if (idx >= qs.length) {
       // After the Q&A: production runs the short Likert culture-fit segment, then
       // closes. Demo skips straight to the closing (short taste, unchanged).
-      if (!isDemoRef.current && !cultureFitDoneRef.current) { await beginCultureFit(); return }
+      if (!demoFlowRef.current && !cultureFitDoneRef.current) { await beginCultureFit(); return }
       await startClosing(); return
     }
 
@@ -1945,7 +1951,7 @@ export default function InterviewPage() {
     // Segment balance (30-min envelope): once at least one question is done,
     // don't START another if it would eat the culture-fit reserve — hand over
     // to the Likert segment instead. The time-up gate still wins if it fires.
-    if (!isDemoRef.current && !cultureFitDoneRef.current && askedQuestionIdsRef.current.size > 0
+    if (!demoFlowRef.current && !cultureFitDoneRef.current && askedQuestionIdsRef.current.size > 0
       && timeRemainingRef.current > 0 && timeRemainingRef.current < CULTURE_FIT_RESERVE_SEC + MIN_QUESTION_SEC) {
       await beginCultureFit(); return
     }
@@ -2491,7 +2497,7 @@ export default function InterviewPage() {
   // reply; the time-up gate still wins. Demo runs skip it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const runLogistics = useCallback(async (): Promise<'done' | 'ended'> => {
-    if (isDemoRef.current || wrapUpFiredRef.current) return 'done'
+    if (demoFlowRef.current || wrapUpFiredRef.current) return 'done'
     warmupActiveRef.current = true
     const turns: SegmentTurn[] = []
     const startedAt = Date.now()

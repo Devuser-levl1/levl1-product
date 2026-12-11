@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getDemoPersona } from '@/lib/screen/demo/personas'
-import { demoWorkSample } from '@/lib/screen/demo/work-sample'
-import { DEFAULT_VOICE_KEY } from '@/lib/voiceOptions'
+import { demoPositionFields, demoQuestionSetFields } from '@/lib/screen/demo/position'
 import { sweepStaleDemoData } from '@/lib/screen/demo/cleanup'
 import { normalizeEmail, businessEmailError } from '@/lib/screen/auth/email'
 import { getDemoAgencyId, notifySales, checkDemoRate, recordDemoStart, requestIp } from '@/lib/screen/demo/lead'
@@ -43,36 +42,14 @@ export async function POST(req: NextRequest) {
     const agencyId = await getDemoAgencyId()
 
     // Fresh, isolated demo Position with the SHORT demo duration (decoupled from
-    // the 30-min production envelope) and pre-approved status (single-approver
-    // default already satisfied for demos). Same room + engine as a real
-    // interview: technical mode + an approved work sample → the Monaco + Judge0
-    // IDE and observe-and-defend run exactly as in production.
-    const workSample = demoWorkSample(persona)
+    // the 30-min production envelope), pre-approved, default interviewer voice.
+    // demoPositionFields is the ONE definition of a demo interview (hybrid order,
+    // work sample, derived rubrics) — shared with the admin sandbox's "demo"
+    // length so the interviewer test harness runs exactly this shape.
     const position = await prisma.position.create({
-      data: {
-        agencyId, isDemo: true,
-        title: persona.title, company: 'Levl1 Demo', experienceLevel: 'mid',
-        roleType: 'IC', techStack: persona.skills, status: 'active',
-        interviewDuration: persona.durationMin,
-        // The default interviewer (Ananya) — was 'neutral', which isn't a voice key.
-        voiceAccent: DEFAULT_VOICE_KEY,
-        ...(workSample ? { interviewMode: 'technical', workSampleTask: workSample as never } : {}),
-        jdText: persona.jdText, jdSource: 'generated',
-        techLeadApproved: true, hrApproved: true, rubricApproved: true,
-      },
+      data: { agencyId, isDemo: true, company: 'Levl1 Demo', ...demoPositionFields(persona) },
     })
-
-    await prisma.questionSet.create({
-      data: {
-        positionId: position.id,
-        technicalQuestions: persona.questions.technical as never,
-        scenarioQuestions: persona.questions.scenario as never,
-        behavioralQuestions: persona.questions.behavioral as never,
-        eqQuestions: persona.questions.eq as never,
-        whiteboardQuestions: persona.questions.whiteboard as never,
-        timeAllocation: { totalMinutes: persona.durationMin } as never,
-      },
-    })
+    await prisma.questionSet.create({ data: { positionId: position.id, ...demoQuestionSetFields(persona) } })
 
     // Use the captured lead identity on the (ephemeral) demo candidate.
     const candidate = await prisma.candidate.create({

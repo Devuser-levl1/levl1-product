@@ -23,7 +23,7 @@ export default function InterviewSandboxPage() {
   const [location, setLocation] = useState('')
   const [years, setYears] = useState('')
   const [notice, setNotice] = useState('')
-  const [length, setLength] = useState<'short' | 'full'>('short')
+  const [length, setLength] = useState<'short' | 'full' | 'demo'>('short')
   const [voice, setVoice] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -82,9 +82,10 @@ export default function InterviewSandboxPage() {
                 </select>
               </label>
               <label style={lbl}>Length
-                <select style={field} value={length} onChange={(e) => setLength(e.target.value as 'short' | 'full')}>
+                <select style={field} value={length} onChange={(e) => setLength(e.target.value as 'short' | 'full' | 'demo')}>
                   <option value="short">Short run (about 3 questions, no work sample)</option>
                   <option value="full">Full length (production)</option>
+                  <option value="demo">Public demo (preset roles only)</option>
                 </select>
               </label>
               <label style={lbl}>Interviewer voice

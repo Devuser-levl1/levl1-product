@@ -1,10 +1,17 @@
 // ── Demo gallery personas (Build 05, Screen-scoped) ────────────────────────
 // Pre-built, pre-approved technical L1 interviews for the no-friction demo.
 // GLOBAL / ENTERPRISE framing, neutral/multi-accent voices — deliberately NOT
-// an India-SMB HR/Sales/VC mix. Each persona is sized for a SHORT ~5–8 min
-// taste (one substantive exercise + a couple of focused turns; the Build-03
-// warm-up runs first). Demo duration is intentionally DECOUPLED from the
+// an India-SMB HR/Sales/VC mix. Each technical persona is sized for a SHORT
+// DEMO_TECH_MINUTES taste. Demo duration is intentionally DECOUPLED from the
 // 30-minute production envelope.
+//
+// TIME BUDGET (technical demo, hybrid order — see lib/screen/demo/position.ts):
+//   ~2 min  settle + interface tour (skippable) + warm-up
+//   ~4 min  two spoken questions, with adaptive follow-ups / probing
+//   ~4 min  hands-on task (DEMO_TASK_MINUTES) + defend-your-code follow-up
+//   ~1 min  wrap-up + candidate Q&A + sign-off
+// The task used to come FIRST with 6 min inside a 10-min clock, so prospects
+// often hit time-up mid-task and never heard the conversational engine.
 //
 // CONFIG-DRIVEN: add more personas by appending to ALL_DEMO_PERSONAS (data
 // only) — the gallery + launch path need no code changes.
@@ -42,6 +49,11 @@ export interface DemoPersona {
   }
 }
 
+/** Clock for every technical demo persona (see TIME BUDGET above). */
+export const DEMO_TECH_MINUTES = 12
+/** Suggested time box for the demo's hands-on task (≤ the bank task's own). */
+export const DEMO_TASK_MINUTES = 4
+
 const beh = (q: string, kp: string[]): DemoQuestion => ({ question: q, expectedKeyPoints: kp, estimatedMinutes: 2 })
 const tech = (q: string, kp: string[], tag: string): DemoQuestion => ({ question: q, expectedKeyPoints: kp, techTag: tag, estimatedMinutes: 3 })
 
@@ -53,10 +65,10 @@ const ALL_DEMO_PERSONAS: DemoPersona[] = [
     title: 'Backend Engineer',
     category: 'Backend',
     skills: ['APIs', 'Databases', 'Concurrency', 'System design'],
-    durationMin: 10, accent: 'Neutral (global)', language: 'English', featured: true,
+    durationMin: DEMO_TECH_MINUTES, accent: 'Neutral (global)', language: 'English', featured: true,
     blurb: 'Server-side fundamentals — API design, data modelling and scaling.',
     jdText: 'A backend engineer building scalable, reliable services and APIs. Strong on data modelling, concurrency and pragmatic system design. Writes and ships production code.',
-    work: { taskKey: 'backend-mid-rate-limiter', taskTitle: 'Per-client rate limiter', language: 'Python, JS, TS, Java, Go, C++', minutes: 6 },
+    work: { taskKey: 'backend-mid-rate-limiter', taskTitle: 'Per-client rate limiter', language: 'Python, JS, TS, Java, Go, C++', minutes: DEMO_TASK_MINUTES },
     questions: {
       technical: [
         tech('A client retries a POST request after a timeout. How do you make sure the action does not happen twice?', ['idempotency keys', 'dedupe store + TTL', 'safe retries / at-least-once', 'what the client sees'], 'api-design'),
@@ -72,10 +84,10 @@ const ALL_DEMO_PERSONAS: DemoPersona[] = [
     title: 'Data Engineer',
     category: 'Data',
     skills: ['SQL', 'Pipelines', 'Modelling', 'Spark'],
-    durationMin: 10, accent: 'Neutral (global)', language: 'English', featured: true,
+    durationMin: DEMO_TECH_MINUTES, accent: 'Neutral (global)', language: 'English', featured: true,
     blurb: 'Reliable data pipelines, modelling and warehouse performance.',
     jdText: 'A data engineer building reliable batch/stream pipelines and well-modelled warehouses. Writes production Python and SQL.',
-    work: { taskKey: 'data-mid-dau', taskTitle: 'Daily active users from a raw event log', language: 'Python, JS, TS, Java, Go', minutes: 6 },
+    work: { taskKey: 'data-mid-dau', taskTitle: 'Daily active users from a raw event log', language: 'Python, JS, TS, Java, Go', minutes: DEMO_TASK_MINUTES },
     questions: {
       technical: [
         tech('How would you design a pipeline that ingests daily event data and makes it queryable for analysts the next morning?', ['ingest → transform → serve', 'idempotency / late data', 'partitioning', 'data quality checks'], 'pipelines'),
@@ -91,10 +103,10 @@ const ALL_DEMO_PERSONAS: DemoPersona[] = [
     title: 'Full-Stack Engineer',
     category: 'Full-Stack',
     skills: ['React', 'Node.js', 'APIs', 'SQL'],
-    durationMin: 10, accent: 'Neutral (global)', language: 'English', featured: true,
+    durationMin: DEMO_TECH_MINUTES, accent: 'Neutral (global)', language: 'English', featured: true,
     blurb: 'End-to-end feature ownership across client, API and database.',
     jdText: 'A full-stack engineer shipping features across the front end, API and database with sound trade-offs at each layer. Writes and ships production code.',
-    work: { taskKey: 'fullstack-mid-cart-pricing', taskTitle: 'Cart pricing with promo codes', language: 'JS, TS, Python, Java, Go', minutes: 6 },
+    work: { taskKey: 'fullstack-mid-cart-pricing', taskTitle: 'Cart pricing with promo codes', language: 'JS, TS, Python, Java, Go', minutes: DEMO_TASK_MINUTES },
     questions: {
       technical: [
         tech('Take a feature like "user can favourite an item." Walk me through it from the UI click to the database and back.', ['client request', 'API endpoint + validation', 'data model', 'optimistic UI / error handling'], 'full-stack'),
@@ -110,10 +122,10 @@ const ALL_DEMO_PERSONAS: DemoPersona[] = [
     title: 'Frontend Engineer',
     category: 'Frontend',
     skills: ['JavaScript', 'TypeScript', 'React', 'Async UI'],
-    durationMin: 10, accent: 'Neutral (global)', language: 'English',
+    durationMin: DEMO_TECH_MINUTES, accent: 'Neutral (global)', language: 'English',
     blurb: 'Interactive UI that stays correct under real network conditions.',
     jdText: 'A frontend engineer building fast, correct interfaces in TypeScript and React, comfortable with async state, performance and accessibility. Writes and ships production code.',
-    work: { taskKey: 'frontend-mid-search-race', taskTitle: 'Search-as-you-type: debounce and stale responses', language: 'JS, TS, Python', minutes: 6 },
+    work: { taskKey: 'frontend-mid-search-race', taskTitle: 'Search-as-you-type: debounce and stale responses', language: 'JS, TS, Python', minutes: DEMO_TASK_MINUTES },
     questions: {
       technical: [
         tech('A page feels slow even though the API is fast. How do you find out what the browser is spending time on?', ['performance profiling / devtools', 'render vs network vs script', 'bundle size / long tasks', 'measure before and after'], 'performance'),
@@ -128,10 +140,10 @@ const ALL_DEMO_PERSONAS: DemoPersona[] = [
     title: 'DevOps / SRE Engineer',
     category: 'DevOps',
     skills: ['CI/CD', 'Observability', 'Kubernetes', 'Incident response'],
-    durationMin: 10, accent: 'Neutral (global)', language: 'English',
+    durationMin: DEMO_TECH_MINUTES, accent: 'Neutral (global)', language: 'English',
     blurb: 'Safe releases, observability and calm incident response.',
     jdText: 'A DevOps / site reliability engineer who automates delivery, defines SLOs, builds observability, and writes Python or Go tooling for safe rollouts.',
-    work: { taskKey: 'devops-mid-canary-gate', taskTitle: 'Canary rollout health gate', language: 'Python, Go, JS, Java', minutes: 6 },
+    work: { taskKey: 'devops-mid-canary-gate', taskTitle: 'Canary rollout health gate', language: 'Python, Go, JS, Java', minutes: DEMO_TASK_MINUTES },
     questions: {
       technical: [
         tech('How would you define an SLO for a public API, and what would you alert on?', ['SLI choice (latency / availability)', 'error budget', 'symptom-based alerts', 'avoid alert fatigue'], 'slo'),
@@ -146,10 +158,10 @@ const ALL_DEMO_PERSONAS: DemoPersona[] = [
     title: 'Data Analyst',
     category: 'Analytics',
     skills: ['SQL', 'Metrics', 'Data quality', 'Storytelling'],
-    durationMin: 10, accent: 'Neutral (global)', language: 'English',
+    durationMin: DEMO_TECH_MINUTES, accent: 'Neutral (global)', language: 'English',
     blurb: 'SQL fluency and turning messy data into trustworthy numbers.',
     jdText: 'A data analyst who writes solid SQL, defines metrics carefully, checks data quality, and explains results clearly to the business.',
-    work: { taskKey: 'data-junior-sql-revenue', taskTitle: 'Monthly paid revenue by country (SQL)', language: 'SQL', minutes: 6 },
+    work: { taskKey: 'data-junior-sql-revenue', taskTitle: 'Monthly paid revenue by country (SQL)', language: 'SQL', minutes: DEMO_TASK_MINUTES },
     questions: {
       technical: [
         tech('How do you make sure a metric like "active customers" means the same thing in every report?', ['written definition', 'single source / semantic layer', 'edge cases (refunds, test accounts)', 'review with stakeholders'], 'metrics'),
@@ -164,10 +176,10 @@ const ALL_DEMO_PERSONAS: DemoPersona[] = [
     title: 'ML Engineer',
     category: 'ML',
     skills: ['Python', 'Model evaluation', 'Data', 'Deployment'],
-    durationMin: 10, accent: 'Neutral (global)', language: 'English',
+    durationMin: DEMO_TECH_MINUTES, accent: 'Neutral (global)', language: 'English',
     blurb: 'Evaluating models honestly and getting them to production.',
     jdText: 'An ML engineer who evaluates models rigorously, builds training and serving pipelines in Python, and monitors models in production.',
-    work: { taskKey: 'ml-mid-classifier-metrics', taskTitle: 'Evaluate a multi-class classifier', language: 'Python, JS, Java, C++', minutes: 6 },
+    work: { taskKey: 'ml-mid-classifier-metrics', taskTitle: 'Evaluate a multi-class classifier', language: 'Python, JS, Java, C++', minutes: DEMO_TASK_MINUTES },
     questions: {
       technical: [
         tech('Your model scores 95% accuracy on a fraud dataset. Why might that be misleading, and what would you look at instead?', ['class imbalance', 'precision / recall / PR-AUC', 'cost of errors', 'threshold choice'], 'evaluation'),

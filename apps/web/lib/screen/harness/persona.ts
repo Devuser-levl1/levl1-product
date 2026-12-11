@@ -11,7 +11,8 @@ export interface Persona {
   name: string
   summary: string
   profile: { name: string; seniority: string; background: string; location?: string; yearsExperience?: number; noticePeriod?: string }
-  role: { preset: string; logistics?: Record<string, unknown> }
+  /** length 'demo' runs the public demo gallery's exact interview (default 'short'). */
+  role: { preset: string; logistics?: Record<string, unknown>; length?: 'short' | 'demo' }
   knowledge: { default: Knowledge; topics?: Record<string, Knowledge> }
   traits: {
     style?: string

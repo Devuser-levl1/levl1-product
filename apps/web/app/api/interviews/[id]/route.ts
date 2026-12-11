@@ -87,7 +87,12 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       ...rest,
       recovery: { state, selfRetake: retakePolicy() === 'self' && selfRetakesUsed < maxSelfRetakes() },
       // Sandbox only: the candidate context the admin seeded (same facts state the engine keeps).
-      ...(interview.isSandbox ? { sandbox: { facts: sanitizeFacts((sandboxConfig as { facts?: unknown } | null)?.facts), label: (sandboxConfig as { label?: string } | null)?.label ?? null } } : {}),
+      ...(interview.isSandbox ? { sandbox: {
+        facts: sanitizeFacts((sandboxConfig as { facts?: unknown } | null)?.facts),
+        label: (sandboxConfig as { label?: string } | null)?.label ?? null,
+        // "demo" length: run the public demo's room flow (no logistics / culture-fit).
+        demoFlow: (sandboxConfig as { length?: string } | null)?.length === 'demo',
+      } } : {}),
       // Interviewer test harness: only for a sandbox run opened by a platform admin.
       ...(interview.isSandbox && (sandboxConfig as { harness?: unknown } | null)?.harness && isAdmin(req as NextRequest) ? { harness: (sandboxConfig as { harness: Record<string, unknown> }).harness } : {}),
     }))

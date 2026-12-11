@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   try {
     const run = await createSandboxRun({
       source: { type: 'persona', slug: persona.role.preset },
-      name: persona.profile.name, length: 'short', voice: DEFAULT_VOICE_KEY,
+      name: persona.profile.name, length: persona.role.length === 'demo' ? 'demo' : 'short', voice: DEFAULT_VOICE_KEY,
       logistics: persona.role.logistics,
       extraConfig: { harness: { personaId: persona.id, seed, interrupt: persona.traits.interrupt?.probability ?? 0, noise: persona.traits.noise?.probability ?? 0 }, label: `HARNESS · ${persona.name}` },
     }, 'interviewer test harness')

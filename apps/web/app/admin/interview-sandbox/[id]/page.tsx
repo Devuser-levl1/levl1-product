@@ -49,7 +49,7 @@ export default function SandboxRunPage() {
         <>
           <h1 style={{ fontSize: 20, fontWeight: 800, color: 'var(--lv-text)', margin: '6px 0 4px' }}>{d.config?.label ?? d.position.title}</h1>
           <div style={{ fontSize: 13, color: 'var(--lv-text-muted)', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-            <StatusBadge status={d.status} /> {d.candidate.name} · {d.config?.length === 'full' ? 'full length' : 'short run'} · voice {d.config?.voice}
+            <StatusBadge status={d.status} /> {d.candidate.name} · {d.config?.length === 'full' ? 'full length' : d.config?.length === 'demo' ? 'public demo' : 'short run'} · voice {d.config?.voice}
             {d.terminationReason && <span>· ended: {d.terminationReason}</span>}
             <Link href={`/interview/${d.id}`} style={{ color: 'var(--lv-brand-text)', textDecoration: 'none' }}>Open room</Link>
             <button onClick={remove} style={{ background: 'none', border: 'none', color: 'var(--lv-danger)', cursor: 'pointer', fontSize: 13, padding: 0 }}>Delete run</button>
