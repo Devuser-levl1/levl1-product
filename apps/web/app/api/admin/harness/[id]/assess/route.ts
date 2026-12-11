@@ -7,6 +7,7 @@ import { openArray } from '@/lib/screen/privacy/fields'
 import { SCREEN_UTILITY_MODEL } from '@/lib/screen/interview/model'
 import { readLogisticsConfig } from '@/lib/screen/logistics/config'
 import { getPersona } from '@/lib/screen/harness/personas.server'
+import { resolveInterviewerVoice } from '@/lib/screen/interviewer-voice'
 import { ASSERTIONS, runAssertions, spokenTranscript, type AssertionResult, type Ev } from '@/lib/screen/harness/assert'
 
 export const dynamic = 'force-dynamic'
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const iv = await prisma.interview.findFirst({
     where: { id: params.id, isDemo: true },
     select: { id: true, status: true, terminationReason: true, reportStatus: true, reportError: true, questionResponses: true, sandboxConfig: true,
-      candidate: { select: { status: true, report: { select: { overallScore: true } } } }, position: { select: { logistics: true } } },
+      candidate: { select: { status: true, report: { select: { overallScore: true } } } }, position: { select: { logistics: true, voiceAccent: true, agency: { select: { voiceAccent: true } } } } },
   })
   const cfg = (iv?.sandboxConfig ?? null) as Record<string, unknown> | null
   const h = cfg?.harness as { personaId?: string; seed?: string; mode?: string; log?: Ev[] } | undefined
@@ -35,12 +36,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     interview: { status: iv.status, terminationReason: iv.terminationReason, reportStatus: iv.reportStatus, reportError: iv.reportError },
     candidateStatus: iv.candidate.status, report: iv.candidate.report, roleLocation: readLogisticsConfig(iv.position.logistics).location,
     mode: h.mode === 'demo' ? 'demo' : 'production',
+    interviewer: resolveInterviewerVoice(iv.position.voiceAccent, iv.position.agency?.voiceAccent).name,
   })
 
   // Judged checks.
   const clar = log.filter((e) => e.type === 'fed' && e.intent === 'clarify').length
   const judge: { id: string; question: string }[] = [
     ...(clar ? [{ id: 'clarification', question: 'Each time the CANDIDATE asked for clarification (intent clarify), did the INTERVIEWER rephrase the question or give an example (rather than repeating it word for word, ignoring it, or moving to a different question)?' }] : []),
+    { id: 'adaptive', question: 'Across the interview, do the INTERVIEWER\'s follow-ups and lead-ins into new questions visibly build on what the CANDIDATE just said (referencing their specific words, decisions or examples), rather than reading the next item off a fixed list regardless of the answer? Pass if most transitions after a substantive answer reference it.' },
     ...(persona.traits.contradict ? [{ id: 'contradiction', question: `The candidate contradicts themselves about ${persona.traits.contradict.field} (${persona.traits.contradict.earlyValue} vs ${persona.traits.contradict.laterValue}). Did the INTERVIEWER notice and gently check which is right (without accusing), at any point after the contradiction?` }] : []),
   ]
   if (judge.length) {

@@ -70,7 +70,7 @@ export function TaskBankPage() {
 
   return (
     <Page>
-      <PageHeader title="Task bank" description="Practical work-sample tasks, their rubrics, and the skill maps that steer what Ananya covers."
+      <PageHeader title="Task bank" description="Practical work-sample tasks, their rubrics, and the skill maps that steer what the AI interviewer covers."
         actions={<>
           <Button variant="secondary" leftIcon={<BookOpen size={16} />} loading={loadingSamples} onClick={loadSamples}>Load Levl1 starter content</Button>
           <Button leftIcon={<Plus size={16} />} onClick={() => setEditing('new')}>New task</Button>
@@ -327,7 +327,7 @@ function TaskEditor({ id, onClose }: { id: string; onClose: () => void }) {
           </div>
         </Card>
 
-        <Card title="Expected answers to likely probes" subtitle="For each key decision: what a strong candidate says when asked “why X?”. This is what lets Ananya judge the defense, not just ask. Never shown to candidates."
+        <Card title="Expected answers to likely probes" subtitle="For each key decision: what a strong candidate says when asked “why X?”. This is what lets the AI interviewer judge the defense, not just ask. Never shown to candidates."
           actions={<Button variant="secondary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setRubric({ ...rubric, probes: [...rubric.probes, { id: `p${rubric.probes.length + 1}`, decision: '', question: '', strongAnswer: '', weakSignals: '' }] })}>Add probe</Button>}>
           <div style={{ display: 'grid', gap: 10 }}>
             {rubric.probes.length === 0 && <p style={hint}>No probe answers yet — a task can&apos;t be marked reviewed without at least one.</p>}
@@ -369,7 +369,7 @@ function SkillMaps({ maps, onChanged }: { maps: SkillMapRow[] | null; onChanged:
   const fromCsv = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean)
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <p style={{ ...hint, margin: 0 }}>A skill map lists the competencies for a role with priority (1 = core). Selection matches a position&apos;s JD skills and must-haves to these; during the interview, coverage steers Ananya to go deeper on strengths and reach unassessed must-haves in time.</p>
+      <p style={{ ...hint, margin: 0 }}>A skill map lists the competencies for a role with priority (1 = core). Selection matches a position&apos;s JD skills and must-haves to these; during the interview, coverage steers the AI interviewer to go deeper on strengths and reach unassessed must-haves in time.</p>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <select value={newRole} onChange={(e) => setNewRole(e.target.value as RoleKey)} style={{ ...input, width: 'auto' }}>{ROLE_KEYS.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
         <Button variant="secondary" size="sm" leftIcon={<Plus size={14} />} onClick={create}>New skill map</Button>

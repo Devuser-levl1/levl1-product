@@ -1,4 +1,4 @@
-import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
+import { identityBlock, SPEAKER_LABEL, type SessionIdentity } from '@/lib/screen/session/identity'
 import { LogisticsConfig, constraintsForModel, workAuthQuestion } from './config'
 import type { KnockoutQuestion } from '@/lib/screen/position-config'
 import { LOGISTICS_SEGMENT_MINUTES } from '@/lib/screen/session/duration'
@@ -46,9 +46,11 @@ export function scriptedTurn(cfg: LogisticsConfig, candidateTurns: number, wrapN
   return { say: `Thanks — I've noted all of that for the team.`, done: true }
 }
 
-export function logisticsTurnSystem(cfg: LogisticsConfig, knockouts: KnockoutQuestion[] = [], name: string = INTERVIEWER_NAME): string {
-  return `You are ${name}, a warm, efficient, enterprise-professional recruiter running the short LOGISTICS part of a screening interview (voice). ` +
+export function logisticsTurnSystem(cfg: LogisticsConfig, knockouts: KnockoutQuestion[] = [], identity: SessionIdentity): string {
+  return `You are ${identity.interviewer}, a warm, efficient, enterprise-professional recruiter running the short LOGISTICS part of a screening interview (voice). ` +
 `Your job: resolve four practical filters conversationally, like a good human recruiter, in about two minutes.
+
+${identityBlock(identity)}
 
 ROLE CONSTRAINTS (the only facts you know about the role's logistics):
 ${constraintsForModel(cfg)}
@@ -105,7 +107,7 @@ Return ONLY JSON: {"say": "<what you say next>", "done": <true|false>, "topic": 
 }
 
 export function logisticsTurnUser(turns: SegmentTurn[], wrapNow: boolean, topics?: { asked: string; next: string }, facts?: CandidateFacts, earlier?: string[]): string {
-  const convo = turns.map((t) => `${t.speaker === 'ai' ? INTERVIEWER_NAME.toUpperCase() : 'CANDIDATE'}: ${t.text}`).join('\n')
+  const convo = turns.map((t) => `${SPEAKER_LABEL[t.speaker]}: ${t.text}`).join('\n')
   const topicLines = topics ? `\n\nTOPICS ALREADY ASKED (never ask these again): ${topics.asked}\nNEXT TOPIC TO ASK: ${topics.next}` : ''
   const prior = earlier?.length ? `Earlier in the interview the candidate said:\n${earlier.map((l) => `- "${l}"`).join('\n')}\n\n` : ''
   const known = facts ? `\n\n${factsBlock(facts)}` : ''

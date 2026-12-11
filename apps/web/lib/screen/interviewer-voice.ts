@@ -1,5 +1,5 @@
 import { VOICE_OPTIONS, normalizeVoiceKey, type VoiceOption } from '@/lib/voiceOptions'
-import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
+import { DEFAULT_INTERVIEWER_NAME } from '@/lib/screen/interviewer'
 
 // ── Which voice (and name) the interviewer uses for an interview (Screen) ──
 // Precedence: position override → account default (Agency.voiceAccent) →
@@ -21,10 +21,20 @@ export interface ResolvedVoice {
   name: string              // spoken + displayed interviewer name
 }
 
+/**
+ * The name for an EXACT voice key as generate-speech plays it (legacy keys
+ * mapped; no key → the default voice). For flows that pass the key straight to
+ * TTS (Solve defense), so the spoken voice and the spoken name always match.
+ */
+export function interviewerNameForVoiceKey(key: unknown): string {
+  const k = typeof key === 'string' ? normalizeVoiceKey(key) : null
+  return (k && VOICE_OPTIONS.find((o) => o.key === k)?.interviewerName) || DEFAULT_INTERVIEWER_NAME
+}
+
 export function resolveInterviewerVoice(positionVoice: unknown, agencyVoice: unknown): ResolvedVoice {
   // Legacy rule kept: a position's stored 'american' was the old "use account default".
   const pos = isVoiceKey(positionVoice) && positionVoice !== 'american' ? normalizeVoiceKey(positionVoice) : null
   const key = pos ?? (isVoiceKey(agencyVoice) ? normalizeVoiceKey(agencyVoice) : null)
   const opt: VoiceOption | undefined = key ? VOICE_OPTIONS.find((o) => o.key === key) : undefined
-  return { key, name: opt?.interviewerName ?? INTERVIEWER_NAME }
+  return { key, name: opt?.interviewerName ?? DEFAULT_INTERVIEWER_NAME }
 }

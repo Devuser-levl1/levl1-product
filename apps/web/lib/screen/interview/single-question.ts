@@ -18,6 +18,12 @@ const ASKS = new RegExp(`^\\s*(?:(?:so|okay|ok|and|now|great|right|alright)[,\\s
 // puts an auxiliary straight after: "When WOULD you…", "If you HAD to…" is still a clause.)
 const SUBORDINATE = /^\s*(?:(?:so|okay|ok|and|now|great|right|alright)[,\s]+)*(?:when|where|if|while|once|since|as|given|after|before|whenever|suppose|say)\b(?!\s+(?:would|do|did|does|is|are|was|were|should|could|can|will|have|has)\b)/i
 
+// No-comma join: "When would you pick Scrum vs Kanban and what signals tell you
+// WIP limits need tuning?" — " and <wh-word>" followed, within three words, by a
+// verb that makes the tail a full ask of its own. "How fast and how reliably…"
+// or "Which do you prefer and why?" have no such verb and stay whole.
+const BARE_AND = new RegExp(`\\s+and\\s+(?:also\\s+)?(?=(?:what|how|why|which|where|when|who)\\b(?:\\s+[\\w'/-]+){0,3}?\\s+(?:do|does|did|would|could|should|is|are|was|were|will|can|have|has|tells?|makes?|made|signals?|happens?|happened|changes?|changed|went|goes|led)\\b)`, 'i')
+
 export interface SplitQuestion { text: string; rest: string[] }
 
 /** Lead-in + the first question only. `rest` holds the other asks (as questions). */
@@ -34,7 +40,7 @@ export function oneQuestion(raw: string): SplitQuestion {
   // A second ask joined inside the same sentence.
   // Only when the head is itself a question ("How did you X, and what Y?") — never
   // a lead-in clause ("After adding the cache, how did you measure it?").
-  const m = JOINER.exec(question)
+  const m = JOINER.exec(question) ?? bareAnd(question)
   if (m && m.index > 12 && ASKS.test(question.slice(0, m.index)) && !SUBORDINATE.test(question.slice(0, m.index))) {
     const tail = question.slice(m.index).replace(/^[,;\s—–-]+(and\s+)?(also\s+)?/i, '')
     question = question.slice(0, m.index).replace(/[,;\s]+$/, '') + '?'
@@ -42,6 +48,15 @@ export function oneQuestion(raw: string): SplitQuestion {
     if (t.length > 3) rest.unshift(t.endsWith('?') ? t : `${t}?`)
   }
   return { text: [...lead, question].join(' ').trim(), rest: rest.slice(0, 3) }
+}
+
+function bareAnd(q: string): RegExpExecArray | null {
+  const m = BARE_AND.exec(q)
+  // Both halves must be substantial (≥ 4 words each) to count as two asks.
+  if (!m) return null
+  const head = q.slice(0, m.index).trim().split(/\s+/).length
+  const tail = q.slice(m.index).trim().split(/\s+/).length - 1
+  return head >= 4 && tail >= 4 ? m : null
 }
 
 /** How many asks a line contains (for tests / telemetry). */

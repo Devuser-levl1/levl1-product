@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { LIVE_INTERVIEW_MODEL } from '@/lib/screen/interview/model'
 import { warmupFollowupSystem, warmupOpenerSystem } from '@/lib/screen/session/persona'
-import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
+import { identityFromBody, guardIdentity } from '@/lib/screen/session/identity'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 20
@@ -15,14 +15,21 @@ export const maxDuration = 20
 // unavailable so the warm-up never blocks the interview.
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}))
-  const firstName = typeof body.firstName === 'string' ? body.firstName : 'there'
+  // One source of truth per name: the room sends the SELECTED interviewer and
+  // the candidate's own first name; each is used only in its own slot.
+  const identity = identityFromBody({ interviewerName: body.interviewerName, candidateFirstName: body.firstName })
+  const firstName = identity.candidate || 'there'
   const reply = typeof body.candidateReply === 'string' ? body.candidateReply.trim() : ''
   const role = typeof body.role === 'string' ? body.role : 'this'
   const day = body.dayContext?.dayOfWeek ?? ''
   const part = body.dayContext?.partOfDay ?? ''
   const isOpener = body.beat === 'opener'
-  // Name that matches the account's interviewer voice (resolved by the room).
-  const name = typeof body.interviewerName === 'string' && /^[A-Za-z][A-Za-z .'-]{0,30}$/.test(body.interviewerName.trim()) ? body.interviewerName.trim() : INTERVIEWER_NAME
+  const name = identity.interviewer
+  const named = (line: string) => {
+    const g = guardIdentity(line, identity)
+    if (g.fixed.length) console.warn(JSON.stringify({ evt: 'identity_guard', route: 'warmup', fixed: g.fixed }))
+    return g.text
+  }
 
   // Fallbacks ROTATE so an AI outage never makes every interview open identically.
   const pickOne = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)]
@@ -46,7 +53,7 @@ export async function POST(req: NextRequest) {
       model: LIVE_INTERVIEW_MODEL,
       max_tokens: isOpener ? 160 : 120,
       temperature: isOpener ? 0.9 : 0.7,  // opener hotter → genuinely varied each run
-      system: isOpener ? warmupOpenerSystem(name) : warmupFollowupSystem(name),
+      system: isOpener ? warmupOpenerSystem(identity) : warmupFollowupSystem(identity),
       messages: [{
         role: 'user',
         content: isOpener
@@ -57,7 +64,7 @@ export async function POST(req: NextRequest) {
       }],
     })
     const line = resp.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('').trim()
-    return NextResponse.json({ line: line || fallback })
+    return NextResponse.json({ line: named(line || fallback) })
   } catch (e) {
     // LOUD: a failing warm-up usually means the brain is down for the whole interview.
     console.error(JSON.stringify({ evt: 'brain_unavailable', route: 'warmup', detail: (e instanceof Error ? e.message : String(e)).slice(0, 300) }))

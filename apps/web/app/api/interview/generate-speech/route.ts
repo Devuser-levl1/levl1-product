@@ -44,7 +44,7 @@ function spend(key: string, chars: number): boolean {
 }
 
 function resolveVoice(voiceAccent: unknown, voiceId: unknown): string {
-  // Position/account voice key → explicit preview voiceId → env → baked Ananya.
+  // Position/account voice key → explicit preview voiceId → env → baked default voice.
   // NEXT_PUBLIC_ELEVENLABS_VOICE_ID is read here (server-side) ONLY so the live
   // voice doesn't change on deploy: the room used to send it as voiceId. A voice
   // id is not a secret. Once ELEVENLABS_VOICE_ID holds the same value it can go.

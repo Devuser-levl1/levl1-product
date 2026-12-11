@@ -252,7 +252,7 @@ function RubricEditor({ id, initial, areas, onClose, onSaved }: { id: string | n
             {d.probes.map((p, i) => (
               <div key={i} style={{ border: '1px solid var(--lv-border)', borderRadius: 6, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <Input aria-label={`Probe ${i + 1} question`} value={p.question} onChange={(e) => setProbe(i, { question: e.target.value })} placeholder="Question Ananya can ask" />
+                  <Input aria-label={`Probe ${i + 1} question`} value={p.question} onChange={(e) => setProbe(i, { question: e.target.value })} placeholder="Question the AI interviewer can ask" />
                   <Button variant="ghost" size="sm" iconOnly aria-label={`Remove probe ${i + 1}`} onClick={() => set('probes', d.probes.filter((_, j) => j !== i))}><Trash2 size={14} /></Button>
                 </div>
                 <Input aria-label={`Probe ${i + 1} strong answer`} value={p.strongAnswer} onChange={(e) => setProbe(i, { strongAnswer: e.target.value })} placeholder="Strong answer covers…" />

@@ -149,7 +149,7 @@ export default function SignupPage() {
             AI interviews in<br />minutes, not weeks
           </h2>
           <p style={{ fontSize: 16, color: 'var(--lv-text-muted)', lineHeight: 1.7, marginBottom: 36 }}>
-            Screen candidates 10× faster with Ananya, your AI interviewer. Get structured evaluations before the first human call.
+            Screen candidates 10× faster with your own AI interviewer. Get structured evaluations before the first human call.
           </p>
 
           {/* Perks */}

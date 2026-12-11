@@ -23,7 +23,7 @@ const WARNING: Record<string, string | null> = {
 // brain_unavailable = evaluate-response degraded (e.g. Anthropic out of credits) — alert.
 // barge_in = the candidate interrupted the interviewer (telemetry, info only).
 // turn_timing = per-answer latency breakdown (telemetry, info only).
-const KINDS = new Set(['retry', 'reconnecting', 'recovered', 'gave_up', 'blocked', 'stt_error', 'brain_unavailable', 'barge_in', 'turn_timing'])
+const KINDS = new Set(['retry', 'reconnecting', 'recovered', 'gave_up', 'blocked', 'stt_error', 'brain_unavailable', 'barge_in', 'turn_timing', 'identity_guard'])
 const TIMING_KEYS = ['path', 'sttTurnEndMs', 'brainMs', 'brainDegraded', 'gapBeforeVoiceMs', 'ttsFirstAudioMs', 'ttsAttempts', 'totalMs'] as const
 
 export async function POST(req: NextRequest) {

@@ -84,6 +84,8 @@ BASIC-CONCEPT QUESTIONS (kind: "concept") — direct knowledge checks:
 - expectedKeyPoints are the facts a correct answer must contain. estimatedMinutes: 1-2.
 - Put them FIRST in technicalQuestions with "kind": "concept"; applied technical questions follow with "kind": "applied".
 
+ONE ASK PER QUESTION (hard rule, every section): each "question" asks exactly ONE thing — one idea, one question mark, speakable in one breath. Never join two asks with "and", "also", a dash or a second question ("When would you pick Scrum vs Kanban, and what signals tell you WIP limits need tuning?" is TWO questions — keep the first; the second belongs to a follow-up the interviewer asks based on the answer). Put the depth you want in expectedKeyPoints, not in extra clauses.
+
 TECHNICAL QUESTIONS must cover:
 - Core technical concepts specific to the EXACT tech stack provided
 - Project execution: how they built, deployed, maintained real systems
@@ -107,7 +109,7 @@ BEHAVIORAL QUESTIONS — general and conversational, about the PERSON:
 
 EQ AND SOFT SKILL QUESTIONS — critical differentiators:
 - Self-awareness: "How do you typically respond when you receive critical feedback from someone junior to you?"
-- Resilience: "Tell me about a time you made a significant mistake at work — what happened and what did you do?"
+- Resilience: "Tell me about a time you made a significant mistake at work."
 - Influence without authority: "Tell me about a time you had to get buy-in from someone who had no obligation to help you"
 - Emotional regulation: "Describe a time when a project you cared about was cancelled — how did you process that?"
 - Adaptability: "How do you manage your energy and focus when working on something that has lost momentum?"

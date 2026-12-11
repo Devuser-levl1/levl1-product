@@ -13,6 +13,7 @@ import { computeVerdicts, sanitizeExtraction } from '@/lib/screen/logistics/resu
 import { describeTopics, inferTopic, isRepeat, nextUncovered, scriptedForTopic, skipAnsweredKnockouts, topicState, type LogisticsTopic } from '@/lib/screen/logistics/topics'
 import { sanitizeFacts, mergeFacts, factsBlock, sameLocation, asksRelocation, type CandidateFacts } from '@/lib/screen/session/facts'
 import { oneQuestion } from '@/lib/screen/interview/single-question'
+import { firstNameOf, guardIdentity, type SessionIdentity } from '@/lib/screen/session/identity'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
 
     const interview = await prisma.interview.findUnique({
       where: { id: interviewId },
-      select: { status: true, isDemo: true, isSandbox: true, completedAt: true, position: { select: { logistics: true, knockoutQuestions: true, voiceAccent: true, agency: { select: { voiceAccent: true } } } } },
+      select: { status: true, isDemo: true, isSandbox: true, completedAt: true, candidate: { select: { name: true } }, position: { select: { logistics: true, knockoutQuestions: true, voiceAccent: true, agency: { select: { voiceAccent: true } } } } },
     })
     if (!interview) return NextResponse.json({ error: 'Interview not found' }, { status: 404 })
     const live = interview.status === 'in_progress'
@@ -62,6 +63,17 @@ export async function POST(req: NextRequest) {
     // Demo runs skip logistics; sandbox runs exercise the production flow.
     if (!live || (interview.isDemo && !interview.isSandbox)) return NextResponse.json({ error: 'not_available' }, { status: 409 })
 
+    // One source of truth per name: the selected interviewer (voice) and the
+    // candidate's own first name — never a global default.
+    const identity: SessionIdentity = {
+      interviewer: resolveInterviewerVoice(interview.position.voiceAccent, interview.position.agency?.voiceAccent).name,
+      candidate: firstNameOf(interview.candidate?.name),
+    }
+    const named = (say: string) => {
+      const g = guardIdentity(say, identity)
+      if (g.fixed.length) console.warn(JSON.stringify({ evt: 'identity_guard', route: 'logistics', interviewId, fixed: g.fixed }))
+      return g.text
+    }
     const cfg = readLogisticsConfig(interview.position.logistics)
     // Recruiter knockout questions (#14) — asked verbatim at the end of the
     // segment; answers are surfaced in the report, never used to auto-reject.
@@ -120,9 +132,9 @@ export async function POST(req: NextRequest) {
     const closeTurn = { say: `Thanks — I've noted all of that for the team.`, done: true, topic: 'close' as LogisticsTopic }
     // Guard every candidate line (model or scripted) against repeats.
     const guard = (rawSay: string, done: boolean, claimed?: unknown) => {
-      if (done || wrapNow) return { say: rawSay, done: true, topic: 'close' as LogisticsTopic }
+      if (done || wrapNow) return { say: named(rawSay), done: true, topic: 'close' as LogisticsTopic }
       // ONE question per turn (real-user bug: clubbed questions).
-      let say = oneQuestion(rawSay).text
+      let say = oneQuestion(named(rawSay)).text
       // Never ask someone already in the job location to relocate there.
       if (alreadyThere && asksRelocation(say)) {
         console.warn(JSON.stringify({ evt: 'logistics_blocked_relocation', interviewId, location: facts.location }))
@@ -145,7 +157,7 @@ export async function POST(req: NextRequest) {
     try {
       const r = await client.messages.create({
         model: LIVE_INTERVIEW_MODEL, max_tokens: 220, temperature: 0.6,
-        system: logisticsTurnSystem(cfg, knockouts, resolveInterviewerVoice(interview.position.voiceAccent, interview.position.agency?.voiceAccent).name),
+        system: logisticsTurnSystem(cfg, knockouts, identity),
         messages: [{ role: 'user', content: logisticsTurnUser(turns, wrapNow, {
           asked: describeTopics(state.asked, knockouts),
           next: next ? describeTopics([next], knockouts) : 'none — confirm and close (done=true)',

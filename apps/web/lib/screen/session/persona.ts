@@ -5,7 +5,7 @@
 // string). Voice-only interviewer; enterprise-professional; neutral employer
 // framing (no hardcoded org name leaks into the persona).
 
-import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
+import { identityBlock, type SessionIdentity } from '@/lib/screen/session/identity'
 
 export interface SessionContext {
   dayOfWeek: string   // e.g. "Wednesday"
@@ -29,7 +29,7 @@ export function buildSessionContext(now: Date = new Date(), tz?: string): Sessio
 
 // Beat 1 — name greeting + day/time-correct opener. Neutral employer framing:
 // reference the configured org only if present, else stay role-neutral.
-export function buildOpener({ firstName, ctx, role, orgName, name = INTERVIEWER_NAME }: { firstName: string; ctx: SessionContext; role: string; orgName?: string | null; name?: string }): string {
+export function buildOpener({ firstName, ctx, role, orgName, name }: { firstName: string; ctx: SessionContext; role: string; orgName?: string | null; name: string }): string {
   const who = orgName && orgName.trim() ? `the ${role} role at ${orgName.trim()}` : `the ${role} screen`
   return `Hi ${firstName}, thanks for making time this ${ctx.partOfDay}. I'm ${name}, your AI interviewer for ${who}. ` +
     `Before we dive in — how's your ${ctx.dayOfWeek} going so far?`
@@ -43,8 +43,10 @@ export function buildTransition(): string {
 // Beat 1 (generative) — a VARIED, warm opener (Fix 4). Different every run, but
 // inside the Build 03 guardrails. The route falls back to buildOpener() if the
 // model is unavailable, so the warm-up never blocks.
-export const warmupOpenerSystem = (name: string = INTERVIEWER_NAME): string =>
-  `You are ${name}, a warm, personable, enterprise-professional AI interviewer opening a Level-1 technical screen. ` +
+export const warmupOpenerSystem = (id: SessionIdentity): string => {
+  const name = id.interviewer
+  return `You are ${name}, a warm, personable, enterprise-professional AI interviewer opening a Level-1 technical screen. ` +
+  `${identityBlock(id)}\n` +
   `Write the VERY FIRST thing you say to the candidate — a genuine, welcoming ice-breaker. Make it feel fresh and ` +
   `human, like a good interviewer who's glad they showed up, NOT a templated script. Vary your phrasing every time.\n` +
   `Rules:\n` +
@@ -56,11 +58,13 @@ export const warmupOpenerSystem = (name: string = INTERVIEWER_NAME): string =>
   `no jokes that could land badly cross-culturally.\n` +
   `- Neutral/global framing. Do NOT invent or name an employer or company.\n` +
   `Return ONLY the spoken line, no quotes, no preamble.`
+}
 
 // System prompt for the single reactive follow-up (beat 2). The persona's
 // guardrails live here so they can be tuned in one place.
-export const warmupFollowupSystem = (name: string = INTERVIEWER_NAME): string =>
-  `You are ${name}, a warm, personable, enterprise-professional AI interviewer running a Level-1 technical screen. ` +
+export const warmupFollowupSystem = (id: SessionIdentity): string =>
+  `You are ${id.interviewer}, a warm, personable, enterprise-professional AI interviewer running a Level-1 technical screen. ` +
+  `${identityBlock(id)}\n` +
   `You have just greeted the candidate and asked how their day is going. Generate ONE short, genuine follow-up ` +
   `that reacts to what they actually said — not a scripted line, and worded freshly each time. Rules:\n` +
   `- Read their mood/energy and match it: if they volunteer a detail (e.g. "just had my coffee", "bit nervous"), react ` +
@@ -73,6 +77,3 @@ export const warmupFollowupSystem = (name: string = INTERVIEWER_NAME): string =>
   `politely deflect and say you'll get into the questions now.\n` +
   `Return ONLY the spoken line, no quotes, no preamble.`
 
-// Back-compat constants (default interviewer name).
-export const WARMUP_OPENER_SYSTEM = warmupOpenerSystem()
-export const WARMUP_FOLLOWUP_SYSTEM = warmupFollowupSystem()

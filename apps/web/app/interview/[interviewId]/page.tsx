@@ -20,12 +20,13 @@ import { BargeInDetector, BARGE_IN_CONFIG } from '@/lib/screen/interview/barge-i
 import { buildSessionContext, buildOpener, buildTransition } from '@/lib/screen/session/persona'
 import { LIKERT_OPTIONS, type LikertItem } from '@/lib/screen/session/culture-fit'
 import { PRODUCTION_INTERVIEW_MINUTES, CULTURE_FIT_RESERVE_SEC, MIN_QUESTION_SEC } from '@/lib/screen/session/duration'
-import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
+import { DEFAULT_INTERVIEWER_NAME } from '@/lib/screen/interviewer'
+import { firstNameOf, guardIdentity, type SessionIdentity } from '@/lib/screen/session/identity'
 import { LINK_REPLACED_MESSAGE } from '@/lib/screen/recovery/state'
 import { admitsGap } from '@/lib/screen/session/fair-scoring'
 import { installHarness, harnessRuntime, type HarnessConfig } from '@/lib/screen/harness/runtime'
 import { LIVE_ELSEWHERE_MESSAGE } from '@/lib/screen/recovery/candidate-route'
-import { wrapLine, signOff, noQuestions, closingFallback, isScoredSegment, CLOSING_ASK, CLOSING_ANYTHING_ELSE, CLOSING_MAX_QUESTIONS, CLOSING_REPLY_TIMEOUT_MS } from '@/lib/screen/session/closing'
+import { wrapLine, signOff, type ClosingFactors, noQuestions, closingFallback, isScoredSegment, CLOSING_ASK, CLOSING_ANYTHING_ELSE, CLOSING_MAX_QUESTIONS, CLOSING_REPLY_TIMEOUT_MS } from '@/lib/screen/session/closing'
 import { logisticsIntro, LOGISTICS_MAX_MS, LOGISTICS_HARD_CAP_MS, type SegmentTurn } from '@/lib/screen/logistics/prompts'
 import { ConsentCheckbox } from '@/components/interviews/ConsentCheckbox'
 import { CaptureNotice, MediaConsent } from '@/components/screen/candidate/CaptureNotice'
@@ -254,6 +255,7 @@ interface EvalResult {
   generateDynamic: boolean
   suggestedTransition: string
   confirmBack?: string   // one-sentence restatement of a substantive answer (active mirroring)
+  nextQuestionBridge?: string   // lead-in from this answer into the next planned question (adaptive flow)
   speech?: { followUpQuestion?: string; confirmBack?: string }   // same lines + optional delivery tags (voice only)
   degraded?: boolean        // the brain was unavailable — this is NOT a real evaluation
   degradedReason?: string
@@ -377,6 +379,10 @@ function fmt(secs: number) {
 /* ═══════════════════════════════════════════════════════════════════
    Main component
 ═══════════════════════════════════════════════════════════════════ */
+/** A question the brain may lead into from the last answer (not hands-on briefs). */
+const bridgeable = (q: { kind?: string; section?: string; id?: string } | undefined): q is { kind?: string; section?: string; id: string } & Record<string, unknown> =>
+  !!q && !!q.id && q.kind !== 'worksample' && q.section !== 'whiteboard'
+
 export default function InterviewPage() {
   const params = useParams()
   const router = useRouter()
@@ -709,9 +715,28 @@ export default function InterviewPage() {
   const voiceStatusRef    = useRef<'ok' | 'reconnecting' | 'unavailable' | 'blocked'>('ok')
   const setVoiceStatus = useCallback((v: 'ok' | 'reconnecting' | 'unavailable' | 'blocked') => { voiceStatusRef.current = v; setVoiceStatusState(v) }, [])
   // Interviewer voice + matching name for THIS interview (position → account → env default).
-  const [interviewer, setInterviewer] = useState<{ name: string; voiceKey: string | null }>({ name: INTERVIEWER_NAME, voiceKey: null })
+  const [interviewer, setInterviewer] = useState<{ name: string; voiceKey: string | null }>({ name: DEFAULT_INTERVIEWER_NAME, voiceKey: null })
   const interviewerRef    = useRef(interviewer)
   interviewerRef.current  = interviewer
+  // SESSION IDENTITY — the one source of truth for both names this session:
+  // the SELECTED interviewer (server-resolved from the voice) and the
+  // candidate's own first name. Every interviewer line passes guardLine() before
+  // it is transcribed or spoken, so a persona name can never land in the
+  // candidate slot (or the wrong persona in a self-introduction).
+  const identityRef       = useRef<SessionIdentity>({ interviewer: interviewer.name, candidate: '' })
+  identityRef.current     = { interviewer: interviewer.name, candidate: firstNameOf(candidate?.name) }
+  const identityReportRef = useRef<((fixed: string[]) => void) | null>(null)
+  const guardLine = useCallback((text: string): string => {
+    const g = guardIdentity(text, identityRef.current)
+    if (g.fixed.length) identityReportRef.current?.(g.fixed)
+    return g.text
+  }, [])
+  // Session start + the candidate's local part of day (dynamic closing).
+  const sessionStartRef   = useRef<number | null>(null)
+  const partOfDayRef      = useRef<string | undefined>(undefined)
+  // Adaptive flow: the brain's lead-in from the last answer into the next question.
+  const bridgeRef         = useRef<{ idx: number; text: string } | null>(null)
+  const bridgeForRef      = useRef<string | null>(null)   // question id the lead-in was requested for
   const isMountedRef      = useRef(true)
 
   /* ── Sync setters ─────────────────────────────────────────── */
@@ -725,6 +750,7 @@ export default function InterviewPage() {
   const addTranscript = useCallback((entry: Omit<TranscriptEntry, 'id' | 'timestamp'>) => {
     const full: TranscriptEntry = {
       ...entry,
+      ...(entry.speaker === 'ai' ? { text: guardLine(entry.text) } : {}),
       id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       timestamp: new Date().toISOString(),
     }
@@ -735,7 +761,7 @@ export default function InterviewPage() {
       if (transcriptBoxRef.current)
         transcriptBoxRef.current.scrollTop = transcriptBoxRef.current.scrollHeight
     }, 50)
-  }, [appendTranscriptEntry])
+  }, [appendTranscriptEntry, guardLine])
 
   /* ── Mobile detection ─────────────────────────────────────── */
   useEffect(() => { setIsMobile(window.innerWidth < 768) }, [])
@@ -1014,7 +1040,7 @@ export default function InterviewPage() {
   }, [interviewId])
 
   // Voice trouble is reported server-side (ops logs + Control Room), never just console.
-  const reportVoice = useCallback((kind: 'retry' | 'reconnecting' | 'recovered' | 'gave_up' | 'blocked' | 'stt_error' | 'brain_unavailable' | 'barge_in' | 'turn_timing', detail?: string, attempt?: number, timing?: Record<string, number | string | boolean | null>) => {
+  const reportVoice = useCallback((kind: 'retry' | 'reconnecting' | 'recovered' | 'gave_up' | 'blocked' | 'stt_error' | 'brain_unavailable' | 'barge_in' | 'turn_timing' | 'identity_guard', detail?: string, attempt?: number, timing?: Record<string, number | string | boolean | null>) => {
     harnessRuntime()?.event('voice', { kind, detail: detail ?? null })
     const token = voiceTokenRef.current?.token
     if (kind !== 'turn_timing') console.warn('[voice]', kind, detail ?? '', attempt ?? '')
@@ -1022,6 +1048,8 @@ export default function InterviewPage() {
     if (!token) return
     fetch('/api/interview/voice-event', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-voice-token': token }, body: JSON.stringify({ kind, detail, attempt, timing }), keepalive: true }).catch(() => {})
   }, [])
+  // Loud, not silent: a corrected name is logged server-side (ops + harness).
+  identityReportRef.current = (fixed) => reportVoice('identity_guard', fixed.join(',').slice(0, 200))
 
   // Pre-warm the interviewer voice while the candidate is on the pre-start
   // screen: V4 Turbo's FIRST request is ~2 s slower than later ones, so the
@@ -1050,11 +1078,12 @@ export default function InterviewPage() {
     // Always cancel previous audio before starting new (Fix 4)
     stopAllAudio()
     // #3: a resume-window watcher (reopen the candidate's turn) must never stay
-    // armed while Ananya speaks; speakText re-arms barge-in itself below.
+    // armed while the interviewer speaks; speakText re-arms barge-in itself below.
     bargeInRef.current?.disarm()
 
-    // Fix 4: Sanitize text — remove non-ASCII chars that cause gibberish
-    const cleanText = text
+    // Fix 4: Sanitize text — remove non-ASCII chars that cause gibberish.
+    // Identity guard first (same function as the transcript, so they always match).
+    const cleanText = guardLine(text)
       .replace(/[^\x20-\x7E\n]/g, ' ')  // strip non-printable / non-ASCII
       .replace(/\s+/g, ' ')
       .trim()
@@ -1179,7 +1208,7 @@ export default function InterviewPage() {
       }
     }
     return 'done'
-  }, [setPhase, stopAllAudio, ensureVoiceToken, reportVoice, setVoiceStatus])
+  }, [setPhase, stopAllAudio, ensureVoiceToken, reportVoice, setVoiceStatus, guardLine])
 
   /* ── STT ──────────────────────────────────────────────────── */
   // Stop whichever recognizer is currently active (Deepgram or Web Speech).
@@ -1218,7 +1247,7 @@ export default function InterviewPage() {
       // false-termination loop (his "…end the interview…" being re-heard as a request).
       if (aiSpeakingRef.current) { liveTranscriptRef.current = ''; setLiveTranscript(''); return }
       if (!text.trim() || capturedRef.current) return
-      // #5: the first capture after a barge-in may be Ananya's OWN interrupted
+      // #5: the first capture after a barge-in may be the interviewer's OWN interrupted
       // line (echo in the pre-roll) or just a breath — never treat that as an
       // answer: finish the question instead.
       const intr = interruptedLineRef.current
@@ -1443,7 +1472,7 @@ export default function InterviewPage() {
   }, [clearSilenceTimers, stopActiveRecognizer])
 
   // #5 (real-user bug): finish a line that a FALSE barge-in cut off (echo of
-  // Ananya's own voice, a cough, background noise). Fail loud: it's logged and
+  // the interviewer's own voice, a cough, background noise). Fail loud: it's logged and
   // the question is re-delivered in full — never silently dropped.
   redeliverRef.current = async () => {
     const line = interruptedLineRef.current?.text
@@ -1770,6 +1799,15 @@ export default function InterviewPage() {
           facts: factsRef.current,
           pendingParts: pendingPartsRef.current,
           extraFollowUps: extraFollowUpsRef.current,
+          // Session identity (each name in its own slot) + the next planned
+          // question, so a move-on can open from what they just said.
+          interviewerName: identityRef.current.interviewer,
+          candidateFirstName: identityRef.current.candidate,
+          ...(() => {
+            const nq = questionsRef.current[currentQIdxRef.current + 1]
+            bridgeForRef.current = bridgeable(nq) ? nq.id : null
+            return bridgeForRef.current ? { nextQuestion: oneQuestion(nq.question).text } : {}
+          })(),
       })
       ev = evaluation.ev
       finalEval = evaluation.final
@@ -1901,6 +1939,18 @@ export default function InterviewPage() {
       if ((await speakText(ev.speech?.followUpQuestion || ev.followUpQuestion, { bargeIn: true })) !== 'interrupted') await delay(1500)
       startListening()
     } else {
+      // Adaptive flow: when the brain wrote a lead-in from THIS answer into the
+      // next question, that lead-in replaces the stock transition / confirm-back
+      // (it already shows we heard them); the next question follows verbatim.
+      const bridge = (ev.nextQuestionBridge ?? '').trim()
+      // Only if the next question is still the one the lead-in was written for
+      // (coverage promotion may have reordered the queue).
+      if (bridge && nextQ && bridgeable(nextQ) && nextQ.id === bridgeForRef.current) {
+        bridgeRef.current = { idx: nextIdx, text: bridge }
+        lastConfirmBackRef.current = true
+        await moveToQuestion(nextIdx)
+        return
+      }
       // Speak quality-based transition — section changes get their own preamble in moveToQuestion
       // Active mirroring: on a substantive answer, briefly confirm it back before
       // moving on — but not on back-to-back turns, so it never feels scripted.
@@ -2012,9 +2062,13 @@ export default function InterviewPage() {
     const split = q.kind === 'worksample' || q.section === 'whiteboard' ? { text: q.question, rest: [] as string[] } : oneQuestion(q.question)
     pendingPartsRef.current = split.rest
     extraFollowUpsRef.current = Math.min(2, split.rest.length)
-    addTranscript({ speaker: 'ai', text: split.text, questionId: q.id, type: 'preset' })
+    // Adaptive flow: open from the candidate's last answer when the brain wrote a lead-in.
+    const bridge = bridgeRef.current?.idx === idx ? bridgeRef.current.text : ''
+    bridgeRef.current = null
+    const asked = bridge ? `${bridge} ${split.text}` : split.text
+    addTranscript({ speaker: 'ai', text: asked, questionId: q.id, type: 'preset' })
     // Barge-in allowed except on whiteboard questions (they need the board first).
-    if ((await speakText(split.text, { bargeIn: q.section !== 'whiteboard' && q.kind !== 'worksample' })) === 'interrupted') {
+    if ((await speakText(asked, { bargeIn: q.section !== 'whiteboard' && q.kind !== 'worksample' })) === 'interrupted') {
       startListening()
       return
     }
@@ -2212,11 +2266,22 @@ export default function InterviewPage() {
     // me?" → honest answers (no invented specifics) → sign-off. Runs on a normal
     // end, an early end AND time-up (one question then). The candidate's
     // questions are UNSCORED: segment 'closing_qa' is excluded by every scorer.
-    const wrap = wrapLine(firstName, !!opts?.timeUp)
+    // Dynamic, outcome-neutral closing: varies with this interview (length, ground
+    // covered, time of day), seeded by its id; never hints at the result.
+    const closing: ClosingFactors = {
+      firstName: identityRef.current.candidate || firstName,
+      timeUp: !!opts?.timeUp,
+      minutes: sessionStartRef.current ? Math.round((Date.now() - sessionStartRef.current) / 60_000) : 0,
+      answered: responsesRef.current.length,
+      areas: new Set(questionsRef.current.filter((x) => askedQuestionIdsRef.current.has(x.id)).map((x) => x.section)).size,
+      partOfDay: partOfDayRef.current,
+      seed: interviewId,
+    }
+    const wrap = wrapLine(closing)
     addTranscript({ speaker: 'ai', text: wrap, type: 'closing' })
     await speakText(wrap)
     await runClosingQa(opts?.timeUp ? 1 : CLOSING_MAX_QUESTIONS)
-    const bye = signOff(firstName)
+    const bye = signOff(closing)
     addTranscript({ speaker: 'ai', text: bye, type: 'closing' })
     setPhase('closing')
     await speakText(bye)
@@ -2257,7 +2322,7 @@ export default function InterviewPage() {
           try {
             const r = await fetch('/api/interview/closing', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ question: q, role: position?.title, company: position?.company, interviewerName: interviewerRef.current.name }),
+              body: JSON.stringify({ question: q, role: position?.title, company: position?.company, interviewerName: identityRef.current.interviewer, candidateFirstName: identityRef.current.candidate }),
             })
             if (r.ok) a = (await r.json()).line ?? ''
           } catch { /* fallback below */ }
@@ -2627,6 +2692,8 @@ export default function InterviewPage() {
     warmupActiveRef.current = true
     const firstName = candidate.name.split(' ')[0]
     const ctx = buildSessionContext()  // candidate's real local day/time
+    sessionStartRef.current = sessionStartRef.current ?? Date.now()
+    partOfDayRef.current = ctx.partOfDay
 
     // Beat 1 — VARIED, warm opener (Fix 4): generated fresh each run, conditioned
     // on the real local day/time. Falls back to the deterministic buildOpener if
@@ -3382,6 +3449,7 @@ export default function InterviewPage() {
                 isWarmingUp={isWarmingUp}
                 liveTranscriptLength={liveTranscript.length}
                 candidateName={candidate.name}
+                interviewerName={interviewer.name}
                 positionTitle={position.title}
                 compact
               />

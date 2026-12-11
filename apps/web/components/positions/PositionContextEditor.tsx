@@ -66,7 +66,7 @@ export function PositionContextEditor({ positionId, department, domainContext, c
         {isOther && (
           <Field label="Department name"><Input value={dept} onChange={(e) => setDept(e.target.value)} placeholder="Type the department" maxLength={80} /></Field>
         )}
-        <Field label="Industry" hint="Ananya tailors scenarios and rubrics to this industry">
+        <Field label="Industry" hint="The AI interviewer tailors scenarios and rubrics to this industry">
           <Select value={industry} onChange={(e) => setIndustry(e.target.value)}>
             <option value="">Not specified</option>
             {INDUSTRIES.map((i) => <option key={i} value={i}>{i}</option>)}

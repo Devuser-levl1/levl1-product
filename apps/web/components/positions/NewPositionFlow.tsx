@@ -1117,7 +1117,7 @@ export default function NewPositionFlow({ onClose }: { onClose: () => void }) {
               </div>
 
               <div style={twoCol}>
-                <FormField label="Industry" hint="Ananya tailors scenarios and rubrics to this industry">
+                <FormField label="Industry" hint="The AI interviewer tailors scenarios and rubrics to this industry">
                   <Select aria-label="Industry" value={industry} onChange={(e) => setIndustry(e.target.value)}>
                     <option value="">Not specified</option>
                     {INDUSTRIES.map((r) => <option key={r} value={r}>{r}</option>)}

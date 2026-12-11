@@ -4,7 +4,7 @@
 // Must-have / Good-to-have / Add-on. Tiers drive scoring (lib/screen/rubrics/
 // scoring.ts) and interview coverage (lib/screen/rubrics/coverage.ts).
 //
-// Every rubric follows ONE proficiency-statement template — what Ananya asks
+// Every rubric follows ONE proficiency-statement template — what the interviewer asks
 // toward and what the report scores against:
 //   "The candidate should be proficient in X, and able to Y, by following Z."
 //
@@ -36,7 +36,7 @@ export interface RubricContent {
   strong: string        // what a strong answer shows
   weak: string          // what a weak answer looks like
   keywords: string[]    // terms that link the rubric to JDs + live answers (aliases)
-  probes: RubricProbe[] // question angles Ananya can use
+  probes: RubricProbe[] // question angles the interviewer can use
 }
 
 export const LIMITS = { area: 80, subSkill: 100, clause: 600, anchor: 600, keyword: 40, keywords: 20, probes: 6, probeText: 400 }
@@ -90,7 +90,7 @@ export function sanitizeRubricInput(raw: unknown): { ok: true; rubric: RubricCon
 export function reviewReadiness(r: RubricContent): string | null {
   if (!r.strong || !r.weak) return 'Add what a strong and a weak answer look like, so the report can score against it.'
   if (!r.keywords.length) return 'Add at least one keyword, so JDs and live answers can be matched to this rubric.'
-  if (!r.probes.length) return 'Add at least one probe question Ananya can ask toward this rubric.'
+  if (!r.probes.length) return 'Add at least one probe question the AI interviewer can ask toward this rubric.'
   return null
 }
 

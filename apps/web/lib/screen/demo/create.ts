@@ -21,7 +21,7 @@ export async function createDemoSession(opts: { persona: DemoPersona; agencyId: 
       title: persona.title, company: 'Levl1 Demo', experienceLevel: 'mid',
       roleType: 'IC', techStack: persona.skills, status: 'active',
       interviewDuration: persona.durationMin,
-      // The default interviewer (Ananya).
+      // The default interviewer voice (its name comes from that voice option).
       voiceAccent: DEFAULT_VOICE_KEY,
       ...(workSample ? { interviewMode: 'technical', workSampleTask: workSample as never } : {}),
       jdText: persona.jdText, jdSource: 'generated',

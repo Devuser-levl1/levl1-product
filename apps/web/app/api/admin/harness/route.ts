@@ -8,7 +8,7 @@ import { createSandboxRun, sandboxAgencyId, sandboxEnabled } from '@/lib/screen/
 import { createDemoSession } from '@/lib/screen/demo/create'
 import { getDemoPersona } from '@/lib/screen/demo/personas'
 import { getPersona, harnessEnabled, loadPersonas } from '@/lib/screen/harness/personas.server'
-import { DEFAULT_VOICE_KEY } from '@/lib/voiceOptions'
+import { DEFAULT_VOICE_KEY, normalizeVoiceKey } from '@/lib/voiceOptions'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,6 +49,9 @@ export async function POST(req: NextRequest) {
   if (!persona) return NextResponse.json({ error: 'Unknown persona' }, { status: 404 })
   const seed = typeof body.seed === 'string' && /^[\w-]{1,40}$/.test(body.seed) ? body.seed : randomBytes(4).toString('hex')
   const mode = body.mode === 'demo' ? 'demo' : 'production'
+  // Which interviewer persona / voice and how long (identity + closing checks across personas & lengths).
+  const voice = (typeof body.voice === 'string' && normalizeVoiceKey(body.voice)) || DEFAULT_VOICE_KEY
+  const length = body.length === 'full' ? 'full' : 'short'
   const harness = { personaId: persona.id, seed, mode, interrupt: persona.traits.interrupt?.probability ?? 0, noise: persona.traits.noise?.probability ?? 0 }
   try {
     if (mode === 'demo') {
@@ -62,14 +65,14 @@ export async function POST(req: NextRequest) {
     }
     const run = await createSandboxRun({
       source: { type: 'persona', slug: persona.role.preset },
-      name: persona.profile.name, length: 'short', voice: DEFAULT_VOICE_KEY,
+      name: persona.profile.name, length, voice,
       logistics: persona.role.logistics,
       extraConfig: { harness, label: `HARNESS · ${persona.name}` },
     }, 'interviewer test harness')
     // The simulated candidate consents through the real consent API (audit trail included).
     await recordConsent({ interviewId: run.interviewId, kind: 'interview', surface: 'room', userAgent: 'levl1-test-harness' })
     await recordConsent({ interviewId: run.interviewId, kind: 'media', surface: 'room', userAgent: 'levl1-test-harness' })
-    return NextResponse.json({ interviewId: run.interviewId, seed, mode, url: `/interview/${run.interviewId}?harness=1` })
+    return NextResponse.json({ interviewId: run.interviewId, seed, mode, voice, length, url: `/interview/${run.interviewId}?harness=1` })
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Could not create the run' }, { status: 400 })
   }

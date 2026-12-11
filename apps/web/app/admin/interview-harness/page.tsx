@@ -34,6 +34,9 @@ export default function HarnessPage() {
   modeRef.current = mode
   // ?seed= reproduces a run exactly (same pauses / clarifications / interruptions).
   const seedRef = useRef<string | null>(null)
+  // ?voice=in_male|us_female|gb_male|in_female and ?length=full pick the interviewer persona / run length.
+  const voiceRef = useRef<string | null>(null)
+  const lengthRef = useRef<string | null>(null)
   const [runs, setRuns] = useState<RunState[]>([])
   const [running, setRunning] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
@@ -58,7 +61,7 @@ export default function HarnessPage() {
   const runOne = useCallback(async (personaId: string) => {
     update(personaId, { stage: 'starting', startedAt: Date.now() })
     try {
-      const c = await fetch('/api/admin/harness', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ personaId, mode: modeRef.current, ...(seedRef.current ? { seed: seedRef.current } : {}) }) }).then((r) => r.json())
+      const c = await fetch('/api/admin/harness', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ personaId, mode: modeRef.current, ...(seedRef.current ? { seed: seedRef.current } : {}), ...(voiceRef.current ? { voice: voiceRef.current } : {}), ...(lengthRef.current ? { length: lengthRef.current } : {}) }) }).then((r) => r.json())
       if (!c.interviewId) throw new Error(c.error || 'could not create run')
       update(personaId, { interviewId: c.interviewId, seed: c.seed, url: c.url, stage: 'interviewing' })
       const finished = await new Promise<boolean>((resolve) => {
@@ -96,6 +99,14 @@ export default function HarnessPage() {
     setRunning(false)
   }, [runOne])
 
+  // Run options from the URL apply to manual runs too: ?seed= ?voice= ?length=full
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    seedRef.current = q.get('seed')
+    voiceRef.current = q.get('voice')
+    lengthRef.current = q.get('length')
+  }, [])
+
   // CI / deep link: ?auto=all | ?auto=01-strong,04-nervous-pauses &concurrency=2
   useEffect(() => {
     if (!personas.length || running || runs.length) return
@@ -103,7 +114,6 @@ export default function HarnessPage() {
     const auto = q.get('auto')
     if (!auto) return
     if (q.get('mode') === 'demo') { modeRef.current = 'demo'; setMode('demo') }
-    seedRef.current = q.get('seed')
     const ids = auto === 'all' ? personas.map((p) => p.id) : auto.split(',').filter((id) => personas.some((p) => p.id === id))
     void runSuite(ids, Number(q.get('concurrency')) || 2)
   }, [personas, running, runs.length, runSuite])

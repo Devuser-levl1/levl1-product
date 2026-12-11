@@ -6,7 +6,7 @@ import { Button, Alert, Textarea } from '@/components/screen/ui'
 import { ScribeStt, DEFAULT_KEYTERMS, prefetchScribeToken } from '@/lib/screen/interview/scribe-stt'
 import { playStreamedSpeech, unlockTtsAudio, type StreamHandle } from '@/lib/screen/interview/tts-stream'
 import { normalizeSpokenTech } from '@/lib/screen/tech-terms'
-import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
+import { interviewerNameForVoiceKey } from '@/lib/screen/interviewer-voice'
 
 // ── Defend-your-submission (candidate) ─────────────────────────────────────
 // A short spoken conversation about the code they just submitted. Same voice
@@ -18,10 +18,12 @@ import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
 
 type Turn = { speaker: 'ai' | 'candidate'; text: string }
 
-export function SolveDefense({ token, firstName, voiceAccent, initialTurns, inProgress, onDone }: {
-  token: string; firstName: string; voiceAccent: string | null
+export function SolveDefense({ token, firstName, voiceAccent, interviewerName, initialTurns, inProgress, onDone }: {
+  token: string; firstName: string; voiceAccent: string | null; interviewerName?: string
   initialTurns: Turn[]; inProgress: boolean; onDone: () => void
 }) {
+  // Same name as the voice that speaks (server-resolved; key fallback for older payloads).
+  const INTERVIEWER = interviewerName || interviewerNameForVoiceKey(voiceAccent)
   const [phase, setPhase] = useState<'intro' | 'speaking' | 'listening' | 'thinking' | 'done'>('intro')
   const [turns, setTurns] = useState<Turn[]>(initialTurns)
   const [interim, setInterim] = useState('')
@@ -131,9 +133,9 @@ export function SolveDefense({ token, firstName, voiceAccent, initialTurns, inPr
   if (phase === 'intro') {
     return (
       <div style={{ display: 'grid', gap: 14 }}>
-        <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--lv-text)', margin: 0 }}>{inProgress ? 'Pick up where you left off' : `Walk ${INTERVIEWER_NAME} through your solution`}</h1>
+        <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--lv-text)', margin: 0 }}>{inProgress ? 'Pick up where you left off' : `Walk ${INTERVIEWER} through your solution`}</h1>
         <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--lv-text-body)', margin: 0 }}>
-          {INTERVIEWER_NAME} has read your code and will ask a few questions about it: why you chose your approach, how a specific part works, what would break at scale. It takes about ten minutes. Answer out loud, in your own words. There are no trick questions; the point is to hear your reasoning.
+          {INTERVIEWER} has read your code and will ask a few questions about it: why you chose your approach, how a specific part works, what would break at scale. It takes about ten minutes. Answer out loud, in your own words. There are no trick questions; the point is to hear your reasoning.
         </p>
         <ul style={{ listStyle: 'disc', fontSize: 13, color: 'var(--lv-text-body)', lineHeight: 1.7, margin: 0, paddingLeft: 18 }}>
           <li>Use headphones if you can, in a quiet place.</li>
@@ -152,7 +154,7 @@ export function SolveDefense({ token, firstName, voiceAccent, initialTurns, inPr
         {turns.map((t, i) => (
           <div key={i} style={{ justifySelf: t.speaker === 'ai' ? 'start' : 'end', maxWidth: '88%', padding: '10px 12px', borderRadius: 8, fontSize: 14, lineHeight: 1.55,
             background: t.speaker === 'ai' ? 'var(--lv-surface-muted)' : 'var(--lv-brand-tint, #EEF2FF)', color: 'var(--lv-text-body)' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--lv-text-muted)', marginBottom: 2 }}>{t.speaker === 'ai' ? INTERVIEWER_NAME : firstName}</div>
+            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--lv-text-muted)', marginBottom: 2 }}>{t.speaker === 'ai' ? INTERVIEWER : firstName}</div>
             {t.text}
           </div>
         ))}
@@ -168,7 +170,7 @@ export function SolveDefense({ token, firstName, voiceAccent, initialTurns, inPr
       ) : (
         <div style={{ display: 'grid', gap: 8 }}>
           <div role="status" style={{ fontSize: 13, color: 'var(--lv-text-muted)' }}>
-            {phase === 'speaking' ? `${INTERVIEWER_NAME} is speaking…` : phase === 'thinking' ? 'One moment…' : typing ? 'Type your answer below.' : 'Listening — answer out loud.'}
+            {phase === 'speaking' ? `${INTERVIEWER} is speaking…` : phase === 'thinking' ? 'One moment…' : typing ? 'Type your answer below.' : 'Listening — answer out loud.'}
           </div>
           {phase === 'listening' && typing && (
             <Textarea aria-label="Your answer" rows={4} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Type your answer" />

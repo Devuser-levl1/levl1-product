@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useAppStore } from '@/store/appStore'
-import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
 import {
   Radio, Clock, CheckCircle2, AlertCircle, Zap,
   Code2, PenLine, MessageSquare, ExternalLink,
@@ -205,7 +204,8 @@ export default function MonitorPage() {
               <div key={entry.id} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
                   <span style={{ fontSize: text.xs, fontWeight: 600, letterSpacing: '0.03em', color: entry.speaker === 'ai' ? lv.brandText : lv.success }}>
-                    {entry.speaker === 'ai' ? `AI (${INTERVIEWER_NAME})` : candidate.name.split(' ')[0]}
+                    {/* Role label: this view has no resolved interviewer, so it never guesses a name. */}
+                    {entry.speaker === 'ai' ? 'AI interviewer' : candidate.name.split(' ')[0]}
                   </span>
                   <span style={{ fontSize: 11, color: lv.textMuted }}>
                     {new Date(entry.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}

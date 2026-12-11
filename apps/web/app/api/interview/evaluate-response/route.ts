@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { INTERVIEW_MODEL } from '@/lib/screen/interview/model'
-import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
+import { identityFromBody, identityBlock, guardIdentity } from '@/lib/screen/session/identity'
 import { prisma } from '@/lib/prisma'
 import { sanitizeTask } from '@/lib/screen/workspace/task'
 import { sanitizeRubric } from '@/lib/screen/taskbank/types'
@@ -111,6 +111,13 @@ export async function POST(req: NextRequest) {
     const pendingParts: string[]          = (Array.isArray(body.pendingParts) ? body.pendingParts : []).filter((x: unknown): x is string => typeof x === 'string').map((x: string) => x.slice(0, 240)).slice(0, 3)
     // The room already gave its one simpler hint on this question (stuck handling).
     const easedOff                        = body.easedOff === true
+    // ONE source of truth per name: the selected interviewer + the candidate's own
+    // first name, each used only in its own slot (identity-leak fix).
+    const identity                        = identityFromBody(body)
+    // Adaptive flow: the NEXT planned question, so that — when moving on — the
+    // brain can open it from what the candidate just said (same call, no extra
+    // round-trip). Absent for work samples / whiteboards / the last question.
+    const nextPlanned: string             = typeof body.nextQuestion === 'string' ? body.nextQuestion.replace(/\s+/g, ' ').trim().slice(0, 500) : ''
     // Recent interviewer lines — so phrasing can be varied, not repeated.
     const recentAiLines: string[] = Array.isArray(body.recentAiLines)
       ? body.recentAiLines.filter((l: unknown): l is string => typeof l === 'string').slice(-8).map((l: string) => l.slice(0, 200))
@@ -173,14 +180,15 @@ export async function POST(req: NextRequest) {
       // per-turn decision fast; thinking stays off (we demand JSON-only output).
       output_config: { effort: 'low' },
       system:
-        `You are the decision engine for ${INTERVIEWER_NAME}, a professional AI interviewer.\n\n` +
-        `ROLE: Evaluate candidate responses objectively and decide how ${INTERVIEWER_NAME} should proceed.\n` +
+        `You are the decision engine for ${identity.interviewer}, a professional AI interviewer. Every line you write is spoken by ${identity.interviewer}.\n\n` +
+        identityBlock(identity) + '\n\n' +
+        `ROLE: Evaluate candidate responses objectively and decide how ${identity.interviewer} should proceed.\n` +
         DELIBERATION_GUIDANCE +
         fairScoringRules('0-10') + '\n' +
         '- "score" is for the WHOLE QUESTION SO FAR (the original answer plus every follow-up on it), not this turn in isolation.\n' +
         'Keep evaluatorNote to 1-2 factual sentences: what they demonstrated first, then the main gap.\n\n' +
         'PROBE BEFORE SCORING A GAP: when the candidate candidly says they did not own / were not directly involved in / have not done the thing asked, do NOT just record the gap and move on. Ask ONE reframing follow-up that tests the ADJACENT, APPLIED knowledge from where they actually sat (e.g. "You didn\'t set the gates up — as delivery owner, what did you rely on them for?"). One question, no stacking. After that one probe, score on both answers and move on.\n\n' +
-        `${INTERVIEWER_NAME.toUpperCase()}'S TONE RULES (apply to all generated text):\n` +
+        `${identity.interviewer.toUpperCase()}'S TONE RULES (apply to all generated text):\n` +
         '- NEVER use: "Great answer", "Excellent", "Perfect", "Wonderful", "Fantastic"\n' +
         '- ALWAYS use: "Thank you", "Understood", "Got it", "Noted", "That is helpful"\n' +
         '- Calm, warm, professional at all times — never make the candidate feel judged\n\n' +
@@ -197,6 +205,8 @@ export async function POST(req: NextRequest) {
         '- Candidate struggled → ease off gently (one simpler angle at most), never stack angles.\n' +
         '- VARY YOUR WORDING. Write each follow-up fresh, anchored in the candidate\'s actual words. Do NOT reuse openers or stock phrases that appear in the RECENT INTERVIEWER LINES below (e.g. if "walk me through" or "can you get more concrete" was used recently, phrase it differently). Variety of phrasing only — this does NOT change how many follow-ups you ask.\n\n' +
         'ONE QUESTION PER TURN (hard rule): followUpQuestion asks exactly ONE thing — one idea, one question mark, short enough to say in one natural breath (≤ 30 words). Never join asks with "and also", "and what about", or a second question. If there are several things to explore, ask the single most important one now; the others can come as later follow-ups driven by the answer.\n' +
+        'ADAPTIVE FLOW: the interview must feel like a conversation, not a list. Every follow-up builds on the candidate\'s LAST answer — probe something specific they actually said (a decision, a number, a tool, a claim), going deeper rather than sideways.\n' +
+        'NEXT-QUESTION BRIDGE (only when a NEXT PLANNED QUESTION is given and shouldAskFollowUp is false): write nextQuestionBridge — ONE short spoken lead-in (≤ 22 words) that connects something specific the candidate just said to the next question\'s topic, anchored in THEIR words (a decision, a number, a tool, an example they gave). Write it fresh each time: never reuse an opener or connecting phrase that appears in the RECENT INTERVIEWER LINES (no stock "that leads into the next area" / "that connects well"), and do not start every lead-in with "You mentioned". DESCRIBE, NEVER ASSESS: say only WHAT they said, never what it shows about them — no "speaks to", "shows", "demonstrates", "reflects", "strong", "good", "solid", "clear", "impressive" (the transcript is scored; the interviewer must not vouch for an answer). It is a statement, NOT a question, and it must not change, answer or hint at the next question (that question is asked verbatim right after it). If nothing they said genuinely connects, use "". Never praise or judge.\n' +
         'KNOWN FACTS: never ask the candidate for anything listed under KNOWN FACTS (location, notice period, relocation, experience, current role…), in any wording.\n\n' +
         'WORK-SAMPLE MODE (only when a WORK SAMPLE block is present):\n' +
         '- The candidate is explaining work they actually did. Every follow-up MUST be about THEIR code and process — never generic theory.\n' +
@@ -231,6 +241,7 @@ export async function POST(req: NextRequest) {
           `\n\n${factsBlock(knownFacts)}` +
           (pendingParts.length ? `\n\nPARTS OF THIS QUESTION NOT YET ASKED (the question was split so the candidate gets one ask at a time): ${pendingParts.map((p) => `"${p}"`).join('; ')}. If the answer did not already cover the first of these, make IT your follow-up (in your own words, anchored in what they said).` : '') +
           (easedOff ? `\n\nSTUCK HANDLING: the candidate was already given ONE simpler hint on this question. Do NOT ease off again: probe only if this answer gives you something real to probe, otherwise move_on.` : '') +
+          (nextPlanned ? `\n\nNEXT PLANNED QUESTION (asked verbatim after your bridge if you move on): "${nextPlanned}"` : '') +
           (recentAiLines.length ? `\n\nRECENT INTERVIEWER LINES (do not repeat their phrasing):\n${recentAiLines.map((l) => `- ${l}`).join('\n')}` : '') +
           `\n\n` +
           `Return ONLY this JSON, in EXACTLY this key order (deliberation first — every decision below must follow from it; key points and the note come last):\n` +
@@ -241,6 +252,7 @@ export async function POST(req: NextRequest) {
           `  "shouldAskFollowUp": true|false,\n` +
           `  "followUpQuestion": "only if shouldAskFollowUp is true, else empty string",\n` +
           `  "confirmBack": "one-sentence restatement of a substantive answer when NOT following up, else empty string",\n` +
+          (nextPlanned ? `  "nextQuestionBridge": "when NOT following up: the one-sentence lead-in from their answer to the next question, else empty string",\n` : '') +
           `  "keyPointsCovered": ["point1"],\n` +
           `  "keyPointsMissed": ["point2"],\n` +
           `  "evaluatorNote": "1-2 sentences: what they demonstrated first, then the main gap",\n` +
@@ -266,6 +278,14 @@ export async function POST(req: NextRequest) {
         result.followUpQuestion = split.text
         if (split.rest.length) { result.heldQuestions = split.rest; fixed.changed.push('split_clubbed_question') }
       }
+      // Next-question bridge: a short STATEMENT only (never a question, never when following up).
+      if (typeof result.nextQuestionBridge === 'string') {
+        const b = result.nextQuestionBridge.replace(/\s+/g, ' ').trim()
+        // Evaluative wording is dropped, not spoken: the interviewer never vouches for an answer.
+        const judges = /\b(speaks? to|shows?|showed|showing|demonstrat\w*|reflects?|highlights?|proves?|strong|great|good|solid|clear(ly)?|impressive|excellent|nice|well[- ]thought|thoughtful|mature|sound)\b/i.test(b)
+        if (judges) fixed.changed.push('bridge_dropped_evaluative')
+        result.nextQuestionBridge = !nextPlanned || result.shouldAskFollowUp || !b || judges || b.includes('?') || b.split(' ').length > 30 ? '' : b
+      }
       // Probe before scoring a gap — enforced in code: an admitted gap always
       // gets ONE reframing follow-up (outside the normal budget) before it's scored.
       if (gapProbe === 'first') {
@@ -286,6 +306,13 @@ export async function POST(req: NextRequest) {
       }
       // Facts newly stated in this answer (sanitized; the room merges them).
       if ('facts' in result) result.facts = sanitizeFacts(result.facts)
+      // Identity backstop: never address the candidate by a persona name.
+      for (const f of ['followUpQuestion', 'confirmBack', 'nextQuestionBridge'] as const) {
+        const v = result[f]
+        if (typeof v !== 'string' || !v) continue
+        const g = guardIdentity(v, identity)
+        if (g.fixed.length) { result[f] = g.text; fixed.changed.push(`identity_guard:${f}`); console.warn(JSON.stringify({ evt: 'identity_guard', route: 'evaluate-response', interviewId: interviewId || null, field: f, fixed: g.fixed })) }
+      }
       // Delivery tags never reach the transcript/report: the fields stay clean and
       // a tagged copy (≤1 tag) goes in `speech` for the voice only.
       const speech: Record<string, string> = {}
@@ -441,7 +468,7 @@ function streamDecision(o: {
   return new Response(body, { status: 200, headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' } })
 }
 
-const DECISION_FIELDS = ['deliberation', 'score', 'relevanceScore', 'shouldAskFollowUp', 'followUpQuestion', 'heldQuestions', 'gapReframe', 'confirmBack', 'speech'] as const
+const DECISION_FIELDS = ['deliberation', 'score', 'relevanceScore', 'shouldAskFollowUp', 'followUpQuestion', 'heldQuestions', 'gapReframe', 'confirmBack', 'nextQuestionBridge', 'speech'] as const
 function pickDecision(d: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const k of DECISION_FIELDS) if (k in d) out[k] = d[k]

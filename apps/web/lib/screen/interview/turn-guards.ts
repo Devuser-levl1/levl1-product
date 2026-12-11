@@ -2,7 +2,7 @@
 // Two real-user bugs live here:
 //   #3 a thinking pause ended the candidate's turn → endsMidThought() lets the
 //      STT wait longer when the answer so far clearly isn't finished.
-//   #5 a false barge-in (Ananya's own voice / noise picked up by the mic) cut a
+//   #5 a false barge-in (the interviewer's own voice / noise picked up by the mic) cut a
 //      question off, and that buffered echo was transcribed as the "answer" →
 //      isLikelyEcho() catches a capture that is really the interrupted line.
 

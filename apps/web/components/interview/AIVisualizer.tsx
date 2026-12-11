@@ -3,7 +3,6 @@
 import { Mic, Volume2, Loader2, Hourglass } from 'lucide-react'
 import { VoiceWave, type WaveMode } from './VoiceWave'
 import type { InterviewPhase } from '@/store/appStore'
-import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
 
 /* ── Status config (design-system tokens) ───────────────────── */
 // Three distinct speaker states (plus quiet idle ones), each with its own
@@ -46,6 +45,7 @@ interface Props {
   liveTranscriptLength?: number   // > 0 while the candidate is speaking → livelier orb
   timeRemaining?:        number   // shown in top-right corner
   candidateName?:        string
+  interviewerName:       string   // the SELECTED interviewer (session identity) — never a default
   positionTitle?:        string
   compact?:              boolean  // modest height
 }
@@ -61,6 +61,7 @@ export function AIVisualizer({
   liveTranscriptLength = 0,
   timeRemaining,
   candidateName,
+  interviewerName,
   positionTitle,
   compact = false,
 }: Props) {
@@ -96,7 +97,7 @@ export function AIVisualizer({
       {/* ── Top row: interviewer + timer ── */}
       <div style={{ width: '100%', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lv-text)' }}>{INTERVIEWER_NAME}</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lv-text)' }}>{interviewerName}</div>
           <div style={{ fontSize: 11, color: 'var(--lv-text-muted)', marginTop: 1 }}>AI Interviewer</div>
         </div>
         {timeRemaining !== undefined && (
@@ -121,7 +122,7 @@ export function AIVisualizer({
 
       {/* ── Voice wave ── */}
       <div style={{ flex: 1, minHeight: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <VoiceWave mode={mode} height={compact ? 140 : 170} label={`${INTERVIEWER_NAME} — ${st.label}`} />
+        <VoiceWave mode={mode} height={compact ? 140 : 170} label={`${interviewerName} — ${st.label}`} />
       </div>
 
       {/* ── Speaker state ── */}

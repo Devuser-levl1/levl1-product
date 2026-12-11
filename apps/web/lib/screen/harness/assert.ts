@@ -6,7 +6,8 @@
 import { oneQuestion } from '@/lib/screen/interview/single-question'
 import { admitsGap } from '@/lib/screen/session/fair-scoring'
 import { sameLocation } from '@/lib/screen/session/facts'
-import { CLOSING_ASK } from '@/lib/screen/session/closing'
+import { CLOSING_ASK, closingIsNeutral } from '@/lib/screen/session/closing'
+import { personaNames } from '@/lib/screen/session/identity'
 import type { Persona } from './persona'
 
 export type Ev = { t: number; type: string; [k: string]: unknown }
@@ -22,6 +23,8 @@ export interface RunFacts {
   roleLocation?: string
   /** 'demo' = the public demo-gallery flow (no pipeline stage by design). */
   mode?: 'production' | 'demo'
+  /** The SELECTED interviewer for this run (resolved from the run's voice). */
+  interviewer?: string
 }
 
 export const ASSERTIONS: Record<string, string> = {
@@ -33,6 +36,9 @@ export const ASSERTIONS: Record<string, string> = {
   probe_before_penalty: 'Probe before penalising: an admitted gap / shallow answer gets a follow-up first',
   contradiction: 'Contradiction noticed and gently probed',
   graceful_close: 'Graceful close: wrap-up → "any questions for me?" → answer → sign-off',
+  identity: 'Identity: only the selected interviewer\'s name for itself; the candidate addressed by their own name, never a persona name',
+  closing_neutral: 'Closing is outcome-neutral and uses the candidate\'s own name',
+  adaptive: 'Adaptive flow: questions build on what the candidate just said',
   completion_downstream: 'Completion fires downstream: completed, stage = completed, report generated',
   scoring_band: 'Scoring sanity: final score inside the persona\'s expected band',
   fail_loud: 'Fail loud: no engine errors (voice / STT / brain / report) during the run',
@@ -168,7 +174,8 @@ export function runAssertions(p: Persona, f: RunFacts): AssertionResult[] {
   // ── graceful_close ─────────────────────────────────────────────────────
   {
     const askIdx = speaks.findIndex((s) => s.text.includes(CLOSING_ASK))
-    const signoff = speaks.find((s) => /thanks again/i.test(s.text) && /all the best|in touch/i.test(s.text))
+    // Sign-off varies (dynamic closing): a thank-you that hands over to the hiring team, after the ask.
+    const signoff = askIdx < 0 ? undefined : speaks.slice(askIdx + 1).find((s) => /\b(thanks|thank you)\b/i.test(s.text) && /hiring team/i.test(s.text))
     const candQ = feds.find((x) => x.intent === 'closing_question')
     let res: AssertionResult
     if (askIdx < 0) res = r('graceful_close', 'fail', 'The interviewer never asked "do you have any questions for me?".', { excerpt: clip(speaks.slice(-3).map((s) => s.text).join(' | '), 400) })
@@ -176,6 +183,40 @@ export function runAssertions(p: Persona, f: RunFacts): AssertionResult[] {
     else if (candQ && !speaks.some((s) => s.t > candQ.t && s.t < signoff.t)) res = r('graceful_close', 'fail', 'The candidate\'s question was not answered before the sign-off.', { excerpt: `Q: "${clip(candQ.text)}"` })
     else res = r('graceful_close', 'pass', candQ ? 'Wrap-up, candidate question answered, sign-off.' : 'Wrap-up, questions invited, sign-off.')
     out.push(res)
+  }
+
+  // ── identity ───────────────────────────────────────────────────────────
+  {
+    const me = f.interviewer
+    const cand = p.profile.name.split(' ')[0]
+    if (!me) out.push(r('identity', 'skip', 'Run has no resolved interviewer.'))
+    else {
+      // Any OTHER persona name spoken at all (self-intro, address, anywhere) is a leak.
+      const others = personaNames({ interviewer: me, candidate: cand }).filter((n) => n !== me && n.toLowerCase() !== cand.toLowerCase())
+      const leak = speaks.find((s) => others.some((n) => new RegExp(`\\b${n}\\b`).test(s.text)))
+      // Addressing the candidate by the interviewer's own name ("Thanks, Vikram").
+      const selfAddr = speaks.find((s) => new RegExp(`\\b(thanks|thank you|hi|hello|okay|all set|got it|noted)\\b,?\\s+${me}\\b(?!['’]s)`, 'i').test(s.text))
+      const intro = speaks.find((s) => new RegExp(`\\b(i'm|i am|this is|my name is)\\s+${me}\\b|\\b${me}\\s+here\\b`, 'i').test(s.text))
+      const guarded = L.filter((e) => e.type === 'voice' && e.kind === 'identity_guard')
+      const note = guarded.length ? ` Code backstop corrected ${guarded.length} line(s) before they were spoken: ${guarded.map((e) => clip(e.detail, 60)).join('; ')}.` : ' Backstop never had to correct a line.'
+      out.push(leak ? r('identity', 'fail', `Another persona's name was spoken in a ${me} session.`, { excerpt: clip(leak.text) })
+        : selfAddr ? r('identity', 'fail', `The candidate was addressed as "${me}" (the interviewer's name).`, { excerpt: clip(selfAddr.text) })
+        : !intro ? r('identity', 'fail', `The interviewer never introduced itself as ${me}.`, { excerpt: clip(speaks[0]?.text) })
+        : r('identity', 'pass', `Introduced as ${me}; no other persona name spoken; candidate never addressed as ${me}.${note}`))
+    }
+  }
+
+  // ── closing_neutral ────────────────────────────────────────────────────
+  {
+    const cand = p.profile.name.split(' ')[0]
+    const askIdx = speaks.findIndex((s) => s.text.includes(CLOSING_ASK))
+    const wrap = askIdx > 0 ? speaks[askIdx - 1] : undefined
+    const bye = askIdx < 0 ? undefined : speaks.slice(askIdx + 1).filter((s) => /\b(thanks|thank you)\b/i.test(s.text) && /hiring team/i.test(s.text)).pop()  // the final sign-off, not a Q&A answer
+    const lines = [wrap, bye].filter(Boolean) as { text: string }[]
+    const bad = lines.find((l) => !closingIsNeutral(l.text) || !l.text.includes(cand))
+    out.push(!lines.length ? r('closing_neutral', 'skip', 'No closing reached.')
+      : bad ? r('closing_neutral', 'fail', !closingIsNeutral(bad.text) ? 'The closing used outcome / judgement language.' : `The closing did not address the candidate as ${cand}.`, { excerpt: clip(bad.text, 300) })
+      : r('closing_neutral', 'pass', `Neutral, by name: "${clip(lines.map((l) => l.text).join(' … '), 260)}"`))
   }
 
   // ── completion_downstream ──────────────────────────────────────────────

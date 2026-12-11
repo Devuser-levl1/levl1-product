@@ -1,3 +1,4 @@
+import { interviewerNameForVoiceKey } from '@/lib/screen/interviewer-voice'
 import crypto from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { sanitizeTask, type WorkSampleTask } from '@/lib/screen/workspace/task'
@@ -36,6 +37,7 @@ export interface LoadedSubmission {
   defenseStatus: string; defenseDeadlineAt: Date | null; defenseStartedAt: Date | null; defenseCompletedAt: Date | null
   reportStatus: string | null
   candidateName: string; positionTitle: string; company: string; orgName: string; voiceAccent: string | null
+  interviewerName: string   // matches voiceAccent exactly (the voice TTS plays)
 }
 
 /** Resolve a submission from a candidate token, applying time-based transitions first. */
@@ -56,6 +58,7 @@ export async function loadByToken(token: unknown): Promise<LoadedSubmission | nu
     // Demo take-homes belong to the internal demo agency — show the product, not its internal name.
     orgName: row.isDemo ? 'Levl1' : (row.position.agency?.senderName || row.position.agency?.name || row.position.company),
     voiceAccent: row.position.voiceAccent,
+    interviewerName: interviewerNameForVoiceKey(row.position.voiceAccent),
   }
   return applyTimeTransitions(s)
 }

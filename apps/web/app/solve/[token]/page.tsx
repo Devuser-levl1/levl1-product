@@ -28,7 +28,7 @@ interface View {
   saved: { code: string; language: string; savedAt: string } | null
   resumeMs: number; executionsLeft: number
   ai: { enabled: boolean; remaining: number; exchanges: AiExchangeView[] }
-  defense: { status: string; deadlineAt: string | null; turns: { speaker: 'ai' | 'candidate'; text: string }[]; voiceAccent: string | null }
+  defense: { status: string; deadlineAt: string | null; turns: { speaker: 'ai' | 'candidate'; text: string }[]; voiceAccent: string | null; interviewerName?: string }
 }
 
 const BRAND = '#4F46E5'
@@ -132,7 +132,7 @@ export default function SolvePage() {
           return (
             <div style={{ display: 'grid', gap: 14 }}>
               <Alert tone="success" title={v.autoSubmitted ? 'Time\'s up — your work was submitted' : 'Your solution is submitted'}>One last step: a short conversation about your solution.{d.deadlineAt && d.status === 'pending' ? ` You can do it now or come back to this link any time before ${fmt(d.deadlineAt)}.` : ''}</Alert>
-              <SolveDefense token={token} firstName={v.candidateFirstName} voiceAccent={d.voiceAccent} initialTurns={d.turns} inProgress={d.status === 'in_progress'}
+              <SolveDefense token={token} firstName={v.candidateFirstName} voiceAccent={d.voiceAccent} interviewerName={d.interviewerName} initialTurns={d.turns} inProgress={d.status === 'in_progress'}
                 onDone={() => { if (v.isDemo) setTimeout(() => { void load() }, 2500) /* demo: switch to the finished view with the report link */ }} />
             </div>
           )

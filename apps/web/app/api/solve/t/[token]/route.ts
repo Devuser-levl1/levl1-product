@@ -56,6 +56,7 @@ async function view(s: LoadedSubmission) {
       status: s.defenseStatus, deadlineAt: s.defenseDeadlineAt?.toISOString() ?? null,
       turns: turns.map(({ speaker, text }) => ({ speaker, text })),
       voiceAccent: s.voiceAccent,
+      interviewerName: s.interviewerName,
     },
   }
 }
@@ -215,7 +216,7 @@ async function defenseStart(s: LoadedSubmission) {
     return NextResponse.json({ voiceToken: voiceToken(s.id), turns: turns.map(({ speaker, text }) => ({ speaker, text })), say: [...turns].reverse().find((t) => t.speaker === 'ai')?.text ?? null, done: false })
   }
   if (s.defenseStatus !== 'pending') return NextResponse.json({ error: s.defenseStatus === 'expired' ? 'The window for this conversation has closed.' : 'There is no conversation to start.' }, { status: 409 })
-  const say = openerLine({ firstName: first(s.candidateName), task: s.task })
+  const say = openerLine({ firstName: first(s.candidateName), task: s.task, interviewerName: s.interviewerName })
   const turns: DefenseTurn[] = [{ speaker: 'ai', text: say, at: new Date().toISOString() }]
   const r = await prisma.solveSubmission.updateMany({ where: { id: s.id, defenseStatus: 'pending' }, data: { defenseStatus: 'in_progress', defenseStartedAt: new Date(), defenseTranscript: sealJson(turns) } })
   if (!r.count) return defenseStart({ ...s, defenseStatus: 'in_progress' })
@@ -242,7 +243,7 @@ async function defenseAnswer(s: LoadedSubmission, body: Record<string, unknown>)
       const exchanges = s.config.aiPolicy === 'allowed' ? openArray<AiExchange>(row.aiLog) : []
       const m = exchanges.length ? aiUsageMetrics(exchanges, timeline, code, s.task.starterCode) : null
       return nextDefenseTurn({
-        firstName: first(s.candidateName), task: s.task, language: row.language, code, timeline,
+        firstName: first(s.candidateName), interviewerName: s.interviewerName, task: s.task, language: row.language, code, timeline,
         finalTests: (Array.isArray(row.finalTests) ? row.finalTests : null) as FinalTestRow[] | null,
         aiPolicy: s.config.aiPolicy, maxFollowUps: s.config.defenseQuestions,
         ai: m ? { summary: aiUsageText(exchanges, m, 400).slice(0, 6000), lines: m.aiLines } : null,

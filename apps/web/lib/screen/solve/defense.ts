@@ -1,6 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { LIVE_INTERVIEW_MODEL } from '@/lib/screen/interview/model'
-import { INTERVIEWER_NAME } from '@/lib/screen/interviewer'
 import { sanitizeRubric } from '@/lib/screen/taskbank/types'
 import { digest, type TimelineEvent } from '@/lib/screen/workspace/timeline'
 import type { WorkSampleTask } from '@/lib/screen/workspace/task'
@@ -19,6 +18,7 @@ export interface DefenseTurn { speaker: 'ai' | 'candidate'; text: string; at: st
 
 export interface DefenseContext {
   firstName: string
+  interviewerName: string   // the selected voice's name (never a global default)
   task: WorkSampleTask
   language: string
   code: string
@@ -31,8 +31,8 @@ export interface DefenseContext {
 }
 
 /** Line 1. Names the task so the transcript is self-describing. */
-export function openerLine(c: Pick<DefenseContext, 'firstName' | 'task'>): string {
-  return `Hi ${c.firstName}, I'm ${INTERVIEWER_NAME}. I've gone through your submission for "${c.task.title}". This will take about ten minutes. ` +
+export function openerLine(c: Pick<DefenseContext, 'firstName' | 'task' | 'interviewerName'>): string {
+  return `Hi ${c.firstName}, I'm ${c.interviewerName}. I've gone through your submission for "${c.task.title}". This will take about ten minutes. ` +
     'To start, walk me through your solution: the overall approach, and why you chose it.'
 }
 
@@ -72,7 +72,7 @@ export async function nextDefenseTurn(c: DefenseContext, turns: DefenseTurn[]): 
         model: LIVE_INTERVIEW_MODEL,
         max_tokens: 700,
         system:
-          `You are ${INTERVIEWER_NAME}, a senior engineer running a short spoken DEFENSE of a take-home the candidate already submitted. ` +
+          `You are ${c.interviewerName}, a senior engineer running a short spoken DEFENSE of a take-home the candidate already submitted. The candidate is ${c.firstName}; never call them by any other name. ` +
           'Your job is to find out whether they genuinely understand and own THIS code. Ask ONE question at a time, anchored in something specific they wrote ' +
           '(name the function, the data structure, the line range, or a timeline moment such as "you rewrote most of it about twenty minutes in"). ' +
           'Good angles: why this approach over an obvious alternative; walk through a specific part; what happens on an edge case or a failing test; complexity; what breaks at 100x scale; what they would change with more time. ' +
