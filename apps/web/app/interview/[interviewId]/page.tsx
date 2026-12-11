@@ -2248,23 +2248,27 @@ export default function InterviewPage() {
         addTranscript({ speaker: 'ai', text: ask, type: 'closing', segment: 'closing_qa' })
         await speakText(ask, { bargeIn: true })
         if (sig.micFailed && !sig.textInputMode) break
-        const reply = await awaitWarmupReply(CLOSING_REPLY_TIMEOUT_MS)
+        const raw = await awaitWarmupReply(CLOSING_REPLY_TIMEOUT_MS)
         // "No", silence, or "I'm done" here all just mean: no (more) questions.
-        if (!reply || noQuestions(reply) || detectTerminationIntent(reply)) {
+        const answerFor = async (q: string): Promise<string | null> => {
+          if (!q || noQuestions(q) || detectTerminationIntent(q)) return null
+          setPhase('closing')
+          let a = ''
+          try {
+            const r = await fetch('/api/interview/closing', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ question: q, role: position?.title, company: position?.company, interviewerName: interviewerRef.current.name }),
+            })
+            if (r.ok) a = (await r.json()).line ?? ''
+          } catch { /* fallback below */ }
+          return a || closingFallback(q)
+        }
+        const { reply, out: answer } = await settleReply(raw, answerFor)
+        if (answer === null) {
           if (reply) addTranscript({ speaker: 'candidate', text: reply, type: 'closing', segment: 'closing_qa' })
           break
         }
         addTranscript({ speaker: 'candidate', text: reply, type: 'closing', segment: 'closing_qa' })
-        setPhase('closing')
-        let answer = ''
-        try {
-          const r = await fetch('/api/interview/closing', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question: reply, role: position?.title, company: position?.company, interviewerName: interviewerRef.current.name }),
-          })
-          if (r.ok) answer = (await r.json()).line ?? ''
-        } catch { /* fallback below */ }
-        if (!answer) answer = closingFallback(reply)
         addTranscript({ speaker: 'ai', text: answer, type: 'closing', segment: 'closing_qa' })
         await speakText(answer, { bargeIn: true })
       }
@@ -2474,6 +2478,11 @@ export default function InterviewPage() {
         done = true
         warmupCaptureRef.current = null
         try { stopListening() } catch {}
+        // Real-user bug (harness 2026-12-01): a pause after a full sentence ended
+        // a warm-up / logistics / closing reply and the rest was LOST. Like the
+        // Q&A reopen window: keep watching for the candidate carrying on while
+        // the next step is prepared — settleReply() picks the continuation up.
+        if (text) armSegmentResume()
         resolve(text)
       }
       warmupCaptureRef.current = (text) => finish(text)
@@ -2481,6 +2490,56 @@ export default function InterviewPage() {
       setTimeout(() => finish(''), timeoutMs)
     })
   }, [startListening, stopListening])
+
+  // ── Segment reopen window (warm-up / logistics / closing) ──────────────
+  // After a reply is captured, voice onset (the real barge-in detector) means
+  // the candidate wasn't finished: listen again and hold the continuation.
+  const segResumeRef = useRef<Promise<string> | null>(null)
+  const armSegmentResume = () => {
+    const det = bargeInRef.current
+    const sig = liveSignalsRef.current
+    segResumeRef.current = null
+    if (!det || !BARGE_IN_CONFIG.enabled || sig.micFailed || sig.textInputMode) return
+    det.arm(() => {
+      if (aiSpeakingRef.current || segResumeRef.current) return
+      console.info('[turn] candidate resumed after a pause — keep listening')
+      segResumeRef.current = new Promise<string>((resolve) => {
+        let settled = false
+        const end = (t: string) => { if (settled) return; settled = true; warmupCaptureRef.current = null; try { stopListening() } catch {}; resolve(t) }
+        warmupCaptureRef.current = (t) => end(t)
+        bargeInPendingRef.current = true   // the next listen takes the buffered audio — no lost words
+        startListening()
+        // Only noise (no words within 4 s) → nothing to add. Hard cap 25 s.
+        setTimeout(() => { if (!hasSpokenRef.current) end('') }, 4000)
+        setTimeout(() => end(''), 25000)
+      })
+    })
+  }
+  /** Stop watching; if the candidate carried on, return the reply with the continuation appended. */
+  const takeContinuation = async (reply: string): Promise<string> => {
+    bargeInRef.current?.disarm()
+    const pending = segResumeRef.current
+    segResumeRef.current = null
+    if (!pending) return reply
+    const more = (await pending).trim()
+    return more ? `${reply} ${more}`.replace(/\s+/g, ' ').trim() : reply
+  }
+  /**
+   * Run a step's work on the reply, then — before the interviewer speaks —
+   * fold in anything the candidate added after a pause and redo the work on
+   * the full reply. No added latency when they didn't carry on.
+   */
+  const settleReply = async <T,>(reply: string, work: (r: string) => Promise<T>): Promise<{ reply: string; out: T }> => {
+    let out = await work(reply)
+    for (let i = 0; i < 3; i++) {
+      const full = await takeContinuation(reply)
+      if (full === reply) break
+      reply = full
+      armSegmentResume()   // they may pause again
+      out = await work(reply)
+    }
+    return { reply, out }
+  }
 
   /* ── Logistics / filtering segment ────────────────────────── */
   // Resolves location/work-mode (negotiated against the position's constraints),
@@ -2513,31 +2572,40 @@ export default function InterviewPage() {
     let silent = 0
     let budgetMs = LOGISTICS_MAX_MS   // server may extend it for recruiter knockout questions
     while (!wrapUpFiredRef.current) {
-      const reply = await awaitWarmupReply(20000)
+      const raw = await awaitWarmupReply(20000)
       if (wrapUpFiredRef.current) break
-      const term = detectTerminationIntent(reply)
+      const term = detectTerminationIntent(raw)
       if (term) { finalize(false); await endByTermination(term.reason); return 'ended' }
+      setPhase('processing')
+      type Next = { say?: string; done?: boolean; budgetMs?: number; topic?: string; facts?: unknown; skipped?: Record<string, string> }
+      // The next logistics turn for a given reply (re-run if the candidate carried on after a pause).
+      const nextFor = async (r: string): Promise<{ next: Next; wrapNow: boolean }> => {
+        // Fixpack 6 #4: a silence is recorded so the server moves on instead of re-asking.
+        const t: SegmentTurn[] = [...turns, { speaker: 'candidate', text: r || '[no response]' }]
+        const wrapNow = (r ? 0 : silent + 1) >= 2 || Date.now() - startedAt > budgetMs
+        let next: Next = {}
+        try {
+          const res = await fetch('/api/interview/logistics', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            // #1: the running facts + what the warm-up already heard + knockouts already answered.
+            body: JSON.stringify({ interviewId, action: 'turn', turns: t, wrapNow, facts: factsRef.current, earlier: warmupLinesRef.current, skipped: skippedKnockoutsRef.current }),
+          })
+          if (res.ok) next = await res.json()
+        } catch { /* fall through — never block the interview */ }
+        return { next, wrapNow }
+      }
+      const settled = await settleReply(raw, nextFor)
+      const reply = settled.reply
+      const { next, wrapNow } = settled.out
+      if (reply !== raw) { const t2 = detectTerminationIntent(reply); if (t2) { finalize(false); await endByTermination(t2.reason); return 'ended' } }
       if (reply) {
         silent = 0
         turns.push({ speaker: 'candidate', text: reply })
         addTranscript({ speaker: 'candidate', text: reply, type: 'transition', segment: 'logistics' })
       } else {
-        // Fixpack 6 #4: record the silence so the server knows this question was
-        // asked and unanswered — it moves on instead of re-asking it.
         silent += 1
         turns.push({ speaker: 'candidate', text: '[no response]' })
       }
-      const wrapNow = silent >= 2 || Date.now() - startedAt > budgetMs
-      setPhase('processing')
-      let next: { say?: string; done?: boolean; budgetMs?: number; topic?: string; facts?: unknown; skipped?: Record<string, string> } = {}
-      try {
-        const r = await fetch('/api/interview/logistics', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          // #1: the running facts + what the warm-up already heard + knockouts already answered.
-          body: JSON.stringify({ interviewId, action: 'turn', turns, wrapNow, facts: factsRef.current, earlier: warmupLinesRef.current, skipped: skippedKnockoutsRef.current }),
-        })
-        if (r.ok) next = await r.json()
-      } catch { /* fall through — never block the interview */ }
       if (next.facts) factsRef.current = mergeFacts(factsRef.current, sanitizeFacts(next.facts))
       if (next.skipped && typeof next.skipped === 'object') skippedKnockoutsRef.current = { ...skippedKnockoutsRef.current, ...next.skipped }
       if (typeof next.budgetMs === 'number' && next.budgetMs > budgetMs) budgetMs = Math.min(next.budgetMs, LOGISTICS_HARD_CAP_MS)
@@ -2574,7 +2642,7 @@ export default function InterviewPage() {
     if (!opener) opener = buildOpener({ firstName, ctx, role: position.title, orgName: position.company, name: interviewerRef.current.name })
     addTranscript({ speaker: 'ai', text: opener, type: 'intro' })
     await speakText(opener, { bargeIn: true })
-    const reply1 = await awaitWarmupReply(15000)
+    const raw1 = await awaitWarmupReply(15000)
     // #1: remember what the candidate says in passing ("calling from Pune").
     const noteWarmup = (r: string) => {
       if (!r) return
@@ -2582,25 +2650,27 @@ export default function InterviewPage() {
       const loc = locationFromText(r)
       if (loc && !factsRef.current.location) factsRef.current = mergeFacts(factsRef.current, { location: loc })
     }
-    noteWarmup(reply1)
-
     // Preserve Build-01: honor explicit termination even during warm-up.
-    const term1 = detectTerminationIntent(reply1)
+    const term1 = detectTerminationIntent(raw1)
     if (term1) { warmupActiveRef.current = false; warmupCaptureRef.current = null; await endByTermination(term1.reason); return }
 
-    // Beat 2 — ONE reactive follow-up conditioned on the actual reply.
-    let followup = ''
-    try {
-      const r = await fetch('/api/interview/warmup', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ candidateReply: reply1, firstName, role: position.title, dayContext: ctx, interviewerName: interviewerRef.current.name }),
-      })
-      if (r.ok) followup = (await r.json()).line
-    } catch { /* fall back below */ }
-    if (!followup) followup = reply1 ? 'Thanks for sharing that — glad you could make it.' : 'No worries — glad you could join.'
+    // Beat 2 — ONE reactive follow-up conditioned on the actual (full) reply.
+    const followupFor = async (r1: string): Promise<string> => {
+      try {
+        const r = await fetch('/api/interview/warmup', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ candidateReply: r1, firstName, role: position.title, dayContext: ctx, interviewerName: interviewerRef.current.name }),
+        })
+        if (r.ok) { const line = (await r.json()).line; if (line) return line }
+      } catch { /* fall back below */ }
+      return r1 ? 'Thanks for sharing that — glad you could make it.' : 'No worries — glad you could join.'
+    }
+    const { reply: reply1, out: followup } = await settleReply(raw1, followupFor)
+    noteWarmup(reply1)
+    if (reply1 !== raw1) { const t1b = detectTerminationIntent(reply1); if (t1b) { warmupActiveRef.current = false; warmupCaptureRef.current = null; await endByTermination(t1b.reason); return } }
     addTranscript({ speaker: 'ai', text: followup, type: 'transition' })
     await speakText(followup, { bargeIn: true })
-    const reply2 = await awaitWarmupReply(12000)
+    const reply2 = await takeContinuation(await awaitWarmupReply(12000))
     noteWarmup(reply2)
     const term2 = detectTerminationIntent(reply2)
     if (term2) { warmupActiveRef.current = false; warmupCaptureRef.current = null; await endByTermination(term2.reason); return }
@@ -2615,7 +2685,7 @@ export default function InterviewPage() {
     const transition = buildTransition()
     addTranscript({ speaker: 'ai', text: transition, type: 'transition' })
     await speakText(transition, { bargeIn: true })
-    await awaitWarmupReply(7000)  // brief "ready?" — don't require, time-box firmly
+    await takeContinuation(await awaitWarmupReply(7000))  // brief "ready?" — don't require, time-box firmly
 
     warmupActiveRef.current = false
     warmupCaptureRef.current = null
