@@ -91,6 +91,12 @@ export async function POST(req: NextRequest) {
     // value (20/45/60 are gone). Demo durations use a separate route and are
     // unaffected.
     data.interviewDuration = PRODUCTION_INTERVIEW_MINUTES
+    // Tenant isolation: a clientId must belong to the caller's agency.
+    if ('clientId' in data) {
+      if (data.clientId === null || data.clientId === '') data.clientId = null
+      else if (typeof data.clientId !== 'string' || !(await prisma.client.findFirst({ where: { id: data.clientId, agencyId }, select: { id: true } })))
+        return NextResponse.json({ error: 'Client not found.' }, { status: 400 })
+    }
     if ('mustHaves' in data) data.mustHaves = sanitizeMustHaves(data.mustHaves)
     if ('logistics' in data) data.logistics = sanitizeLogisticsConfig(data.logistics)
     // Fixpack 3 — validated shapes (lib/screen/position-config.ts)

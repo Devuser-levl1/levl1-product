@@ -4,9 +4,13 @@ import { effectiveInterviewMinutes } from '@/lib/screen/session/duration'
 import { sendEmail, confirmationEmailHtml } from '@/lib/emailService'
 import { appUrl } from '@/lib/screen/app-url'
 import { withKey } from '@/lib/screen/recovery/server'
+import { recruiterAccess } from '@/lib/screen/recruiter/access'
 
 export async function POST(req: NextRequest) {
   try {
+    // Recruiter action (SchedulingAgent): signed-in editor, own agency's candidates only.
+    const access = recruiterAccess(req, { edit: true })
+    if (!access.ok) return NextResponse.json({ error: access.error }, { status: access.status })
     const body = await req.json()
     const { candidateId, slotId, scheduledAt } = body  // client-sent duration ignored — the server owns the session length
 
@@ -17,8 +21,8 @@ export async function POST(req: NextRequest) {
     const scheduledDate = new Date(scheduledAt)
 
     // Load candidate + position
-    const candidate = await prisma.candidate.findUnique({
-      where: { id: candidateId },
+    const candidate = await prisma.candidate.findFirst({
+      where: { id: String(candidateId), position: { agencyId: access.session.agencyId } },
       include: { position: { include: { agency: true } } },
     })
     if (!candidate) return NextResponse.json({ error: 'Candidate not found' }, { status: 404 })

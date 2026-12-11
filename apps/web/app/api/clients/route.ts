@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionFromRequest } from '@/lib/auth'
+import { recruiterAccess } from '@/lib/screen/recruiter/access'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,8 +14,11 @@ export async function GET(req: NextRequest) {
       where:   { agencyId: session.agencyId },
       orderBy: { createdAt: 'desc' },
       include: {
-        _count: { select: { positions: true } },
+        // Tenant isolation: only this agency's positions, even if another
+        // agency's position points at this client id.
+        _count: { select: { positions: { where: { agencyId: session.agencyId } } } },
         positions: {
+          where: { agencyId: session.agencyId },
           select: {
             id: true, title: true, status: true,
             _count: { select: { candidates: true, interviews: true } },
@@ -33,8 +37,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = getSessionFromRequest(req)
-    if (!session) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
+    // Write route: recruiters + admins only (viewers are read-only), as on other Screen writes.
+    const access = recruiterAccess(req, { edit: true })
+    if (!access.ok) return NextResponse.json({ error: access.error }, { status: access.status })
+    const session = access.session
 
     const body = await req.json()
     const { name, industry, website, contactName, contactEmail, contactPhone, managerEmail, l2Threshold } = body
