@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAppStore, Candidate, Position } from "@/store/appStore";
+import { useClients } from "@/hooks/useClients";
 import {
   Mail, Calendar, CheckCircle2, AlertCircle, AlertTriangle,
   RefreshCw, X, Send, ExternalLink,
@@ -384,7 +385,9 @@ export function BulkInviteBar({ candidateIds }: { candidateIds: string[] }) {
 
 // ─── Scheduling overview strip for Interviews page ───────────────────────
 export function SchedulingOverview() {
-  const { candidates } = useAppStore();
+  const { candidates: allCandidates } = useAppStore();
+  const { matchesPosition } = useClients();
+  const candidates = allCandidates.filter((c) => matchesPosition(c.positionId));
   const [filter, setFilter] = useState<string | null>(null);
 
   const buckets = [
@@ -437,7 +440,9 @@ export function SchedulingOverview() {
 
 // ─── Today's interviews highlight ─────────────────────────────────────────
 export function TodayInterviews() {
-  const { interviews } = useAppStore();
+  const { interviews: allInterviews } = useAppStore();
+  const { matchesPosition } = useClients();
+  const interviews = allInterviews.filter((i) => matchesPosition(i.positionId));
   const today = new Date().toDateString();
   const todayInterviews = interviews.filter((i) => new Date(i.scheduledAt).toDateString() === today);
 

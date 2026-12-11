@@ -24,6 +24,7 @@ import {
 import toast from "react-hot-toast";
 import { VOICE_OPTIONS } from "@/lib/voiceOptions";
 import { useAccountType } from "@/hooks/useAccountType";
+import { useClients } from "@/hooks/useClients";
 import {
   Button, Card, Eyebrow, Badge, Alert, EmptyState, Modal, ActionBar, Checkbox,
   Field as FormField, Input, Select, Textarea, type Tone,
@@ -278,6 +279,43 @@ export default function NewPositionFlow({ onClose }: { onClose: () => void }) {
   const isCompany = acct.isCompany;
   // In-house: the hiring company IS the account — fill it, don't ask.
   useEffect(() => { if (isCompany && acct.orgName) setCompany(acct.orgName); }, [isCompany, acct.orgName]);
+  // Agency: every position belongs to one of the agency's clients (sub-org).
+  // Picking a client fills the display company name and, if empty, the
+  // client's approver email. Opened from a client's page → preselected.
+  const clientsApi = useClients();
+  const [clientId, setClientId] = useState<string>(() => useAppStore.getState().newPositionClientId ?? "");
+  useEffect(() => { useAppStore.getState().setNewPositionClientId(null); }, []);
+  const [newClientName, setNewClientName] = useState<string | null>(null);  // non-null = inline "add client" open
+  const [addingClient, setAddingClient] = useState(false);
+  const pickClient = (id: string) => {
+    setClientId(id);
+    const c = clientsApi.clients.find((x) => x.id === id);
+    if (c) {
+      setCompany(c.name);
+      if (c.managerEmail) setClientManagerEmail((m) => m || c.managerEmail || "");
+    }
+  };
+  // Preselected client: fill its name once the client list has loaded.
+  useEffect(() => {
+    if (!isCompany && clientId && !company) { const c = clientsApi.clients.find((x) => x.id === clientId); if (c) pickClient(c.id); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientsApi.clients, isCompany]);
+  const addClientInline = async () => {
+    const name = (newClientName ?? "").trim();
+    if (!name || addingClient) return;
+    setAddingClient(true);
+    try {
+      const res = await fetch("/api/clients", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Couldn't add the client");
+      await clientsApi.refresh();
+      setClientId(data.id); setCompany(data.name); setNewClientName(null);
+      toast.success(`Client "${data.name}" added`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't add the client");
+    } finally { setAddingClient(false); }
+  };
+  const clientPayload = isCompany ? {} : { clientId: clientId || null };
   // In-house: one hiring contact handles every approval (JD, rubric, questions).
   // In-house: the hiring contact pre-fills the tech-lead + HR approvers while
   // they still mirror it; once edited they stay independent (per-job values).
@@ -391,7 +429,7 @@ export default function NewPositionFlow({ onClose }: { onClose: () => void }) {
 
   // ── Canary ────────────────────────────────────────────────────────────
   const canContinue = () => {
-    if (step === 0) return positionTitle.trim() !== "" && company.trim() !== "" && expOk && contactEmailsOk;
+    if (step === 0) return positionTitle.trim() !== "" && company.trim() !== "" && (isCompany || !!clientId) && expOk && contactEmailsOk;
     if (step === 1) return finalJD.trim().length > 50;
     if (step === 2) return expOk;
     if (step === 3) return true;
@@ -408,6 +446,7 @@ export default function NewPositionFlow({ onClose }: { onClose: () => void }) {
 
   const next = () => {
     if (step === 0 && !contactEmailsOk) { toast.error("Fix the highlighted email address to continue."); return; }
+    if (step === 0 && !isCompany && !clientId) { toast.error("Choose a client for this position."); return; }
     if (step === 5 && !questions) { generateQuestions(); return; }
     // Skip JD Approval step entirely when not required
     if (step === 3 && !requiresJDApproval) { setStep(5); return; }
@@ -605,7 +644,7 @@ export default function NewPositionFlow({ onClose }: { onClose: () => void }) {
             primaryDomain, techStack: mustHaveTech, goodToHave: niceToHaveTech, mustHaves, logistics, ...expPayload, questionMix, conceptRubric, rubricSelection: rubricSelectionPayload, knockoutQuestions: sanitizeKnockouts(knockouts), interviewMode,
             domainContext, workMode, interviewDuration: 30,
             dynamicIntensity, voiceAccent: voiceAccent ?? null,  // null = use the account default voice
-            jdText: finalJD, techLeadEmail, hrEmail, clientManagerEmail,
+            jdText: finalJD, techLeadEmail, hrEmail, clientManagerEmail, ...clientPayload,
             status: "pending_approval",
             l2ScoreThreshold, rubricApproved, scoringRubric, softSkillWeightage: weights,
           }),
@@ -629,7 +668,7 @@ export default function NewPositionFlow({ onClose }: { onClose: () => void }) {
           interviewsScheduled: 0, interviewsCompleted: 0,
           createdAt: new Date().toISOString().split("T")[0],
           approvals: { techLead: false, hr: false },
-          interviewDuration: 30, dynamicQuestionIntensity: dynamicIntensity,
+          interviewDuration: 30, dynamicQuestionIntensity: dynamicIntensity, clientId: isCompany ? null : clientId || null,
         });
       }
       // Send approval emails
@@ -663,7 +702,7 @@ export default function NewPositionFlow({ onClose }: { onClose: () => void }) {
           domainContext, workMode, interviewDuration: 30,
           dynamicIntensity, voiceAccent: voiceAccent ?? null,  // null = use the account default voice
           jdText: finalJD,
-          techLeadEmail, hrEmail, clientManagerEmail,
+          techLeadEmail, hrEmail, clientManagerEmail, ...clientPayload,
           techLeadApproved: techApproved === techTotal && techTotal > 0,
           hrApproved: hrApproved === hrTotal && hrTotal > 0,
           status: allApproved ? "active" : "pending_approval",
@@ -697,7 +736,7 @@ export default function NewPositionFlow({ onClose }: { onClose: () => void }) {
         interviewsScheduled: 0, interviewsCompleted: 0,
         createdAt: new Date().toISOString().split("T")[0],
         approvals: { techLead: techApproved === techTotal && techTotal > 0, hr: hrApproved === hrTotal && hrTotal > 0 },
-        interviewDuration: 30, dynamicQuestionIntensity: dynamicIntensity,
+        interviewDuration: 30, dynamicQuestionIntensity: dynamicIntensity, clientId: isCompany ? null : clientId || null,
         voiceAccent: voiceAccent ?? undefined,
       });
       toast.success("Position created and saved!");
@@ -804,8 +843,23 @@ export default function NewPositionFlow({ onClose }: { onClose: () => void }) {
                   <Input placeholder="e.g. Senior Java Engineer" value={positionTitle} onChange={(e) => setPositionTitle(e.target.value)} />
                 </FormField>
                 {!isCompany && (
-                  <FormField label="Client Company" required hint="The company you're hiring for">
-                    <Input placeholder="e.g. FinEdge Technologies" value={company} onChange={(e) => setCompany(e.target.value)} />
+                  <FormField label="Client" required hint={newClientName === null ? "The client you're hiring for" : "Adds the client to your Clients list"}>
+                    {newClientName === null ? (
+                      <Select aria-label="Client" value={clientId}
+                        onChange={(e) => { if (e.target.value === "__new") setNewClientName(""); else pickClient(e.target.value); }}>
+                        <option value="">{clientsApi.loaded ? (clientsApi.clients.length ? "Select a client" : "No clients yet — add one") : "Loading clients…"}</option>
+                        {clientsApi.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        <option value="__new">+ Add a new client…</option>
+                      </Select>
+                    ) : (
+                      <div style={{ display: "flex", gap: space[2] }}>
+                        <Input autoFocus aria-label="New client name" placeholder="e.g. FinEdge Technologies" value={newClientName}
+                          onChange={(e) => setNewClientName(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addClientInline(); } }} />
+                        <Button size="sm" onClick={() => void addClientInline()} loading={addingClient} disabled={!newClientName.trim()}>Add</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setNewClientName(null)} disabled={addingClient}>Cancel</Button>
+                      </div>
+                    )}
                   </FormField>
                 )}
                 <FormField label="Department">

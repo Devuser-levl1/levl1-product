@@ -18,7 +18,21 @@ export interface Position {
   dynamicQuestionIntensity?: 'light' | 'standard' | 'deep'
   voiceAccent?: string
   isDemo?: boolean   // demo run — never shown in a real agency's UI
+  // Agency sub-org: the Client this role is for (Position.clientId). Candidates
+  // and interviews resolve their client through their position (slice 1).
+  clientId?: string | null
 }
+
+/** A Client (sub-org) of the agency — the lightweight shape lists need. */
+export interface ClientRef {
+  id: string
+  name: string
+  managerEmail?: string | null
+  status?: string
+}
+
+/** Client filter shared by Positions / Candidates / Sessions: '' = all, '__none' = no client, else a Client id. */
+export const CLIENT_NONE = '__none'
 
 export interface Candidate {
   id: string
@@ -238,6 +252,13 @@ interface AppStore {
   purgeDemoData: () => void  // drop any demo run from the store (real agency UI never shows demos)
   showNewPositionFlow: boolean
   setShowNewPositionFlow: (v: boolean) => void
+  /* Agency sub-orgs (Clients) */
+  clients: ClientRef[] | undefined          // undefined = not loaded yet
+  setClients: (c: ClientRef[]) => void
+  clientFilter: string                      // '' | CLIENT_NONE | client id
+  setClientFilter: (id: string) => void
+  newPositionClientId: string | null        // preselect a client when opening New Position
+  setNewPositionClientId: (id: string | null) => void
   showUploadFlow: boolean
   setShowUploadFlow: (v: boolean) => void
   /* Agency plan */
@@ -292,6 +313,12 @@ export const useAppStore = create<AppStore>((set) => ({
   setAccount: (a) => set((s) => ({ account: { ...s.account, ...a, user: a.user ?? s.account?.user } })),
   sidebarCollapsed: false,
   toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
+  clients: undefined,
+  setClients: (clients) => set({ clients: Array.isArray(clients) ? clients : [] }),
+  clientFilter: '',
+  setClientFilter: (clientFilter) => set({ clientFilter }),
+  newPositionClientId: null,
+  setNewPositionClientId: (newPositionClientId) => set({ newPositionClientId }),
   positions: [],         // populated by useDataLoader from DB; never seed with mocks
   candidates: [],        // populated by useDataLoader from DB; never seed with mocks
   interviews: [],            // populated by useDataLoader from DB

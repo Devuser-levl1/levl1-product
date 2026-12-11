@@ -53,6 +53,7 @@ export function useDataLoader() {
               },
               interviewDuration: p.interviewDuration || 30,
               dynamicQuestionIntensity: p.dynamicIntensity || 'standard',
+              clientId: typeof p.clientId === 'string' ? p.clientId : null,
             })),
           )
         }

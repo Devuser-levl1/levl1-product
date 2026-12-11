@@ -10,6 +10,16 @@ export async function GET(req: NextRequest) {
     const session = getSessionFromRequest(req)
     if (!session) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
 
+    // Lightweight list for pickers / filters (New Position, list filters).
+    if (new URL(req.url).searchParams.get('lite') === '1') {
+      const lite = await prisma.client.findMany({
+        where: { agencyId: session.agencyId },
+        select: { id: true, name: true, managerEmail: true, status: true },
+        orderBy: { name: 'asc' },
+      })
+      return NextResponse.json(lite)
+    }
+
     const clients = await prisma.client.findMany({
       where:   { agencyId: session.agencyId },
       orderBy: { createdAt: 'desc' },

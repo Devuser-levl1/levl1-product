@@ -11,6 +11,7 @@ import { Alert, Badge, Card, EmptyState, LoadingBlock, Page, PageHeader, Table, 
 
 type Period = 'month' | '30d' | '90d'
 interface Recent { id: string; product: 'Screen' | 'Solve'; candidate: string; candidateId: string | null; role: string; by: string | null; at: string; completedAt: string | null; status: string; stage: string | null; recommendation: string | null }
+interface ClientRow { clientId: string | null; client: string; screenSent: number; screenCompleted: number; solveSent: number; solveSubmitted: number }
 interface Usage {
   periodLabel: string
   allowance: { plan: string; used: number; limit: number | null; remaining: number | null; renewsAt: string | null; basis: string }
@@ -20,6 +21,7 @@ interface Usage {
   trend: { day: string; screen: number; solve: number }[]
   byRole: { role: string; screenSent: number; screenCompleted: number; solveSent: number; solveSubmitted: number }[]
   byMember: { member: string; solveSent: number; solveSubmitted: number }[]
+  byClient: ClientRow[] | null   // null = company account (no clients)
   recent: Recent[]
 }
 
@@ -130,6 +132,26 @@ export default function UsagePage() {
               </div>
             ) : <EmptyState title="Nothing finished in this period" />}
           </Card>
+
+          {u.byClient && u.byClient.length > 0 && (
+            <Card title="By client" subtitle="Usage per client for this period. Your plan allowance is shared across all clients — the agency total is what counts against it.">
+              <Table<ClientRow> caption="Usage by client" rows={u.byClient} rowKey={(r) => r.clientId ?? 'none'}
+                columns={[
+                  { key: 'c', header: 'Client', render: (r) => r.clientId ? <Link href={`/clients/${r.clientId}`} style={{ color: 'var(--lv-text)', fontWeight: 600 }}>{r.client}</Link> : <span style={{ color: 'var(--lv-text-muted)' }}>{r.client}</span> },
+                  { key: 'ss', header: 'Screen sent', numeric: true, render: (r) => r.screenSent },
+                  { key: 'sc', header: 'Completed', numeric: true, render: (r) => r.screenCompleted },
+                  { key: 'vs', header: 'Solve sent', numeric: true, render: (r) => r.solveSent },
+                  { key: 'vd', header: 'Submitted', numeric: true, render: (r) => r.solveSubmitted },
+                ]} />
+              <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', justifyContent: 'flex-end', fontSize: 13, color: 'var(--lv-text-muted)', marginTop: 10, fontVariantNumeric: 'tabular-nums' }}>
+                <span>Agency total</span>
+                <span>Screen sent <strong style={{ color: 'var(--lv-text)' }}>{u.screen.sent}</strong></span>
+                <span>Completed <strong style={{ color: 'var(--lv-text)' }}>{u.screen.completed}</strong></span>
+                <span>Solve sent <strong style={{ color: 'var(--lv-text)' }}>{u.solve.sent}</strong></span>
+                <span>Submitted <strong style={{ color: 'var(--lv-text)' }}>{u.solve.submitted}</strong></span>
+              </div>
+            </Card>
+          )}
 
           <Card title="By role">
             <Table caption="Usage by role" rows={u.byRole} rowKey={(r) => r.role}

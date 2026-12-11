@@ -25,6 +25,7 @@ import { PRODUCTS } from '@/config/site'
 import { PositionContextEditor } from '@/components/positions/PositionContextEditor'
 import { readSelection, type SelectedRubric } from '@/lib/screen/rubrics/types'
 import { useAccountType } from '@/hooks/useAccountType'
+import { PositionClientField } from '@/components/clients/PositionClientField'
 import {
   Button, ButtonLink, Card, Eyebrow, Badge, Alert, EmptyState, LoadingBlock, Modal, ActionBar,
   Field, Select, Textarea, Radio, RadioGroup, Tabs, TabPanel, Table, type Tone, type Column,
@@ -70,6 +71,7 @@ interface Position {
   id: string
   title: string
   company: string
+  clientId?: string | null
   department?: string
   roleType: string
   experienceLevel: string
@@ -651,6 +653,12 @@ export default function PositionDetailPage() {
                 <Badge tone="neutral"><Mail size={12} aria-hidden="true" />{isCompany ? 'Hiring contact' : 'Client'}: {position.clientManagerEmail}</Badge>
               )}
             </div>
+
+            {/* Agency sub-org: which client this role is for (assign older positions here) */}
+            {!isCompany && (
+              <PositionClientField positionId={id} clientId={position.clientId ?? null}
+                onSaved={(clientId) => setPosition(p => p ? { ...p, clientId } : p)} />
+            )}
 
             {/* Department + industry / domain context (feeds generation) */}
             <Card title="Role context">

@@ -5,6 +5,8 @@ import { useAppStore, Position } from "@/store/appStore";
 import { Plus, CheckCircle, Clock, Search, ArrowRight, Briefcase } from "lucide-react";
 import { useRouter } from "next/navigation";
 import NewPositionFlow from "./NewPositionFlow";
+import { ClientFilter } from "@/components/clients/ClientFilter";
+import { useClients } from "@/hooks/useClients";
 import { Tooltip, HelpIcon } from "@/components/ui/Tooltip";
 import { Page, PageHeader, Button, Input, Tabs, Table, Badge, EmptyState, type Tone, type Column } from "@/components/screen/ui";
 import { lv, space, text } from "@/lib/screen/ui/tokens";
@@ -57,8 +59,11 @@ export default function PositionsPage() {
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [search, setSearch]       = useState("");
   const router = useRouter();
+  const { matchesPosition, filter: clientFilter, setFilter: setClientFilter } = useClients();
+  // Client segment first (agency sub-org); status counts follow the client filter.
+  const scoped = positions.filter((p) => matchesPosition(p.id));
 
-  const filtered = positions.filter((p) => {
+  const filtered = scoped.filter((p) => {
     const matchesTab    = activeTab === "all" || p.status === activeTab;
     const matchesSearch =
       search === "" ||
@@ -71,8 +76,8 @@ export default function PositionsPage() {
   const counts = TABS.reduce((acc, tab) => {
     acc[tab.key] =
       tab.key === "all"
-        ? positions.length
-        : positions.filter((p) => p.status === tab.key).length;
+        ? scoped.length
+        : scoped.filter((p) => p.status === tab.key).length;
     return acc;
   }, {} as Record<FilterTab, number>);
 
@@ -135,6 +140,7 @@ export default function PositionsPage() {
               <Tabs label="Filter positions by status" value={activeTab} onChange={setActiveTab}
                 items={TABS.filter((t) => counts[t.key] > 0 || t.key === "all").map((t) => ({ key: t.key, label: t.label, count: counts[t.key] }))} />
             </div>
+            <ClientFilter />
             <div style={{ position: "relative", width: 260, maxWidth: "100%" }}>
               <Search size={14} color={lv.textMuted} aria-hidden="true" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }} />
               <Input aria-label="Search positions" placeholder="Search positions…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ paddingLeft: 34 }} />
@@ -148,8 +154,8 @@ export default function PositionsPage() {
             rowKey={(p) => p.id}
             onRowClick={(p) => open(p.id)}
             empty={<EmptyState icon={<Search size={20} />} title="No positions match"
-              description="Try a different status or search term."
-              action={<Button variant="secondary" size="sm" onClick={() => { setActiveTab("all"); setSearch(""); }}>Clear filters</Button>} />}
+              description="Try a different client, status or search term."
+              action={<Button variant="secondary" size="sm" onClick={() => { setActiveTab("all"); setSearch(""); if (clientFilter) setClientFilter(""); }}>Clear filters</Button>} />}
           />
         </>
       )}

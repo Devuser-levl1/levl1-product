@@ -42,23 +42,24 @@ export async function GET(req: NextRequest) {
   const since = period === 'month' ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(now.getTime() - (period === '90d' ? 90 : 30) * DAY)
 
   const interviewWhere = { isDemo: false, position: { agencyId }, createdAt: { gte: since } }
-  const [agency, interviews, solves, ledger, members] = await Promise.all([
-    prisma.agency.findUnique({ where: { id: agencyId }, select: { plan: true, interviewsUsed: true, interviewsLimit: true, trialLimit: true, trialExpiresAt: true, currentPeriodEnd: true } }),
+  const [agency, interviews, solves, ledger, members, clients] = await Promise.all([
+    prisma.agency.findUnique({ where: { id: agencyId }, select: { accountType: true, plan: true, interviewsUsed: true, interviewsLimit: true, trialLimit: true, trialExpiresAt: true, currentPeriodEnd: true } }),
     prisma.interview.findMany({
       where: interviewWhere,
       select: { id: true, status: true, reportStatus: true, terminationReason: true, createdAt: true, completedAt: true,
-        position: { select: { id: true, title: true } }, candidate: { select: { id: true, name: true, status: true, recommendation: true } } },
+        position: { select: { id: true, title: true, clientId: true } }, candidate: { select: { id: true, name: true, status: true, recommendation: true } } },
       orderBy: { createdAt: 'desc' },
       take: 5000,
     }),
     prisma.solveSubmission.findMany({
       where: { agencyId, isDemo: false, invitedAt: { gte: since } },
-      select: { id: true, status: true, invitedAt: true, submittedAt: true, invitedBy: true, position: { select: { title: true } }, candidate: { select: { name: true } } },
+      select: { id: true, status: true, invitedAt: true, submittedAt: true, invitedBy: true, position: { select: { title: true, clientId: true } }, candidate: { select: { name: true } } },
       orderBy: { invitedAt: 'desc' },
       take: 5000,
     }),
     prisma.stageUsageEvent.groupBy({ by: ['stage', 'kind'], where: { agencyId, isDemo: false, createdAt: { gte: since } }, _sum: { units: true }, _count: { _all: true } }),
     prisma.user.findMany({ where: { agencyId }, select: { email: true, name: true } }),
+    prisma.client.findMany({ where: { agencyId }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
   ])
   if (!agency) return NextResponse.json({ error: 'Workspace not found.' }, { status: 404 })
 
@@ -84,6 +85,18 @@ export async function GET(req: NextRequest) {
   const roleRow = (title: string) => roles.get(title) ?? roles.set(title, { role: title, screenSent: 0, screenCompleted: 0, solveSent: 0, solveSubmitted: 0 }).get(title)!
   for (const i of interviews) { const r = roleRow(i.position.title); r.screenSent++; if (i.status === 'completed') r.screenCompleted++ }
   for (const s of solves) { const r = roleRow(s.position.title); r.solveSent++; if (s.submittedAt) r.solveSubmitted++ }
+
+  // ── By client (agency sub-org). Segmentation only — the agency total above is
+  // the enforced allowance. Slice 1 resolves the client through Position.clientId.
+  const NO_CLIENT = '__none'
+  const byClientMap = new Map<string, { clientId: string | null; client: string; screenSent: number; screenCompleted: number; solveSent: number; solveSubmitted: number }>()
+  for (const c of clients) byClientMap.set(c.id, { clientId: c.id, client: c.name, screenSent: 0, screenCompleted: 0, solveSent: 0, solveSubmitted: 0 })
+  const clientRow = (id: string | null) => {
+    const key = id && byClientMap.has(id) ? id : NO_CLIENT
+    return byClientMap.get(key) ?? byClientMap.set(key, { clientId: null, client: 'No client assigned', screenSent: 0, screenCompleted: 0, solveSent: 0, solveSubmitted: 0 }).get(key)!
+  }
+  for (const i of interviews) { const r = clientRow(i.position.clientId); r.screenSent++; if (i.status === 'completed') r.screenCompleted++ }
+  for (const s of solves) { const r = clientRow(s.position.clientId); r.solveSent++; if (s.submittedAt) r.solveSubmitted++ }
 
   // ── By team member — only Solve records who sent it (invitedBy = email).
   const nameOf = new Map(members.map((m) => [m.email.toLowerCase(), m.name]))
@@ -113,6 +126,9 @@ export async function GET(req: NextRequest) {
     trend: days,
     byRole: Array.from(roles.values()).sort((a, b) => b.screenSent + b.solveSent - a.screenSent - a.solveSent).slice(0, 25),
     byMember: Array.from(byMember.values()).sort((a, b) => b.solveSent - a.solveSent),
+    // Company accounts have no clients → null (the page hides the section).
+    byClient: agency.accountType === 'company' ? null : Array.from(byClientMap.values())
+      .sort((a, b) => (a.clientId === null ? 1 : 0) - (b.clientId === null ? 1 : 0) || b.screenSent + b.solveSent - a.screenSent - a.solveSent || a.client.localeCompare(b.client)),
     memberAttribution: { screen: false, solve: true },
     recent: [
       ...interviews.slice(0, 60).map((i) => ({ id: i.id, product: 'Screen', candidate: i.candidate.name, candidateId: i.candidate.id, role: i.position.title, by: null as string | null,

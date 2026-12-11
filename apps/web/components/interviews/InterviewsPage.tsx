@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useAppStore, Interview, Candidate } from "@/store/appStore";
+import { ClientFilter } from "@/components/clients/ClientFilter";
+import { useClients } from "@/hooks/useClients";
 import { Video, Clock, Radio, AlertCircle, Play, Monitor } from "lucide-react";
 import toast from "react-hot-toast";
 import { SchedulingOverview, TodayInterviews } from "../candidates/SchedulingAgent";
@@ -142,7 +144,11 @@ function InterviewCard({ interview, onStart }: { interview: Interview; onStart: 
 }
 
 export default function InterviewsPage() {
-  const { interviews, candidates, positions } = useAppStore();
+  const { interviews: allInterviews, candidates: allCandidates, positions } = useAppStore();
+  // Client filter (agency sub-org) — interviews / candidates resolve via their position.
+  const { matchesPosition } = useClients();
+  const interviews = allInterviews.filter((i) => matchesPosition(i.positionId));
+  const candidates = allCandidates.filter((c) => matchesPosition(c.positionId));
   const [modalCandidate, setModalCandidate] = useState<Candidate | null>(null);
   const [modalPosition, setModalPosition] = useState<ReturnType<typeof positions.find>>(undefined);
 
@@ -190,7 +196,8 @@ export default function InterviewsPage() {
       <PageHeader
         title="Sessions"
         description="Track live and upcoming Screen sessions in real time."
-        actions={
+        actions={<>
+          <ClientFilter />
           <div role="status" style={{
             display: "flex", alignItems: "center", gap: space[2], padding: `${space[2]}px ${space[4]}px`,
             background: lv.surface, border: `1px solid ${lv.border}`, borderRadius: radius.md, fontSize: text.xs, color: lv.textBody,
@@ -202,7 +209,7 @@ export default function InterviewsPage() {
               <span>No interviews live</span>
             )}
           </div>
-        }
+        </>}
       />
 
       <div style={{ display: "flex", flexDirection: "column", gap: space[8] }}>

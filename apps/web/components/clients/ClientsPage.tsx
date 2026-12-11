@@ -1,9 +1,11 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Building2, Plus, ExternalLink, AlertCircle } from 'lucide-react'
+import { Building2, Plus, ExternalLink } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
+import { useAppStore } from '@/store/appStore'
+import { loadClients as refreshSharedClients } from '@/hooks/useClients'
 import { Page, PageHeader, Button, Badge, EmptyState, LoadingBlock, Alert, Modal, ActionBar, Field, Input, Select, type Tone } from '@/components/screen/ui'
 
 // Design-System Pass 3/5: Clients on the Screen design system (presentation only;
@@ -131,13 +133,22 @@ export default function ClientsPage() {
     try {
       const res  = await fetch('/api/clients')
       const data = await res.json()
-      if (Array.isArray(data)) setClients(data)
+      if (Array.isArray(data)) { setClients(data); void refreshSharedClients(true) }  // keep the shared picker / filter list in sync
       else if (!res.ok) setLoadError(true)
     } catch { setLoadError(true) }
     finally { setLoading(false) }
   }, [])
 
   useEffect(() => { loadClients() }, [loadClients])
+
+  // Into the Positions list for one client (shared client filter), or straight
+  // into New Position with that client preselected.
+  const openPositions = (clientId: string, create = false) => {
+    const st = useAppStore.getState()
+    if (create) { st.setNewPositionClientId(clientId); st.setShowNewPositionFlow(true) }
+    else st.setClientFilter(clientId)
+    st.setActiveSection('positions')
+  }
 
   const STATUS_TONE: Record<string, Tone> = { active: 'success', inactive: 'neutral', paused: 'neutral' }
   const posTone = (st: string): Tone => (st === 'active' || st === 'won' ? 'success' : st === 'lost' ? 'danger' : st === 'pending_approval' ? 'warning' : 'neutral')
@@ -175,7 +186,9 @@ export default function ClientsPage() {
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
                       <div style={{ minWidth: 0 }}>
-                        <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--lv-text)', margin: 0 }}>{client.name}</h2>
+                        <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--lv-text)', margin: 0 }}>
+                          <a href={`/clients/${client.id}`} onClick={(e) => { e.preventDefault(); router.push(`/clients/${client.id}`) }} style={{ color: 'inherit', textDecoration: 'none' }}>{client.name}</a>
+                        </h2>
                         <p style={{ fontSize: 12, color: 'var(--lv-text-muted)', margin: '3px 0 0' }}>
                           {client.industry && <>{client.industry} · </>}
                           Active since {new Date(client.createdAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
@@ -223,22 +236,15 @@ export default function ClientsPage() {
 
                   {/* Actions */}
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <Button variant="secondary" size="sm" leftIcon={<ExternalLink size={14} />} onClick={() => router.push(`/positions?client=${client.id}`)}>
+                    <Button variant="secondary" size="sm" leftIcon={<ExternalLink size={14} />} onClick={() => router.push(`/clients/${client.id}`)}>
+                      Open client
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => openPositions(client.id)}>
                       View Positions
                     </Button>
-                    <Button variant="secondary" size="sm" leftIcon={<Plus size={14} />}
-                      onClick={() => {
-                        // Copy client ID to clipboard for linking positions
-                        navigator.clipboard?.writeText(client.id)
-                        toast('Client ID copied — use when creating a new position')
-                      }}>
+                    <Button variant="secondary" size="sm" leftIcon={<Plus size={14} />} onClick={() => openPositions(client.id, true)}>
                       Add Position
                     </Button>
-                    {completedInterviews > 0 && (
-                      <Button variant="tertiary" size="sm" leftIcon={<AlertCircle size={14} />} onClick={() => toast('Client report view — coming soon')}>
-                        View Reports
-                      </Button>
-                    )}
                   </div>
                 </article>
               )

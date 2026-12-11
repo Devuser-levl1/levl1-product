@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppStore, Candidate } from "@/store/appStore";
+import { ClientFilter } from "@/components/clients/ClientFilter";
+import { useClients } from "@/hooks/useClients";
 import { Filter, Calendar, Mail, Star, Upload, Send, Play, Monitor, FileText, AlertTriangle } from "lucide-react";
 import toast from "react-hot-toast";
 import CandidateUploadFlow from "./CandidateUploadFlow";
@@ -267,8 +269,13 @@ export default function CandidatesPage() {
   const [selectedPosition, setSelectedPosition] = useState<string>("all");
   const [modalCandidate, setModalCandidate] = useState<Candidate | null>(null);
 
-  // Never show public-gallery demo runs in a real agency's pipeline.
-  const candidates = allCandidates.filter((c) => !c.isDemo);
+  const { matchesPosition } = useClients();
+  // Never show public-gallery demo runs in a real agency's pipeline. The client
+  // filter (agency sub-org) resolves through the candidate's position.
+  const candidates = allCandidates.filter((c) => !c.isDemo && matchesPosition(c.positionId));
+  const positionOptions = positions.filter((p) => matchesPosition(p.id));
+  // A position from another client can't stay selected once the client changes.
+  useEffect(() => { if (selectedPosition !== "all" && !positionOptions.some((p) => p.id === selectedPosition)) setSelectedPosition("all"); }, [positionOptions, selectedPosition]);
 
   const filtered =
     selectedPosition === "all"
@@ -304,11 +311,12 @@ export default function CandidatesPage() {
           title="Candidates"
           description={`${filtered.length} candidate${filtered.length !== 1 ? "s" : ""} across all stages`}
           actions={<>
+            <ClientFilter />
             <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
               <Filter size={14} color={lv.textMuted} aria-hidden="true" />
               <Select aria-label="Filter by position" value={selectedPosition} onChange={(e) => setSelectedPosition(e.target.value)} style={{ minWidth: 180, width: "auto" }}>
                 <option value="all">All Positions</option>
-                {positions.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                {positionOptions.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
               </Select>
             </div>
             <Button leftIcon={<Upload size={16} />} onClick={() => setShowUploadFlow(true)}>Upload Candidates</Button>

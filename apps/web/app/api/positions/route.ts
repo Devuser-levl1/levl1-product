@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionFromRequest } from '@/lib/auth'
 import { recruiterAccess } from '@/lib/screen/recruiter/access'
+import { agencyClient, clientRequired } from '@/lib/screen/clients/scope'
 import { PRODUCTION_INTERVIEW_MINUTES, effectiveInterviewMinutes } from '@/lib/screen/session/duration'
 import { sanitizeMustHaves } from '@/lib/screen/recruiter/must-haves'
 import { sanitizeLogisticsConfig } from '@/lib/screen/logistics/config'
@@ -56,6 +57,8 @@ export async function POST(req: NextRequest) {
           title:   { equals: body.title,   mode: 'insensitive' },
           company: { equals: body.company, mode: 'insensitive' },
           status:  { notIn: ['closed', 'lost', 'won'] },
+          // Same role for a DIFFERENT client is a different position.
+          ...(typeof body.clientId === 'string' && body.clientId ? { clientId: body.clientId } : {}),
         },
       })
       if (existing) {
@@ -97,8 +100,15 @@ export async function POST(req: NextRequest) {
     // Tenant isolation: a clientId must belong to the caller's agency.
     if ('clientId' in data) {
       if (data.clientId === null || data.clientId === '') data.clientId = null
-      else if (typeof data.clientId !== 'string' || !(await prisma.client.findFirst({ where: { id: data.clientId, agencyId }, select: { id: true } })))
+      else if (!(await agencyClient(agencyId, data.clientId)))
         return NextResponse.json({ error: 'Client not found.' }, { status: 400 })
+    }
+    // Agency accounts hire for clients: every new position is attached to one
+    // of this agency's clients. Company accounts have no clients.
+    if (!data.clientId) {
+      const acct = await prisma.agency.findUnique({ where: { id: agencyId }, select: { accountType: true } })
+      if (clientRequired(acct?.accountType))
+        return NextResponse.json({ error: 'Choose a client for this position.', code: 'client_required' }, { status: 400 })
     }
     if ('mustHaves' in data) data.mustHaves = sanitizeMustHaves(data.mustHaves)
     if ('logistics' in data) data.logistics = sanitizeLogisticsConfig(data.logistics)

@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client'
 import { getSessionFromRequest } from '@/lib/auth'
 import { PRODUCTION_INTERVIEW_MINUTES, effectiveInterviewMinutes } from '@/lib/screen/session/duration'
 import { recruiterAccess } from '@/lib/screen/recruiter/access'
+import { agencyClient, clientRequired } from '@/lib/screen/clients/scope'
 import { sanitizeMustHaves } from '@/lib/screen/recruiter/must-haves'
 import { sanitizeLogisticsConfig } from '@/lib/screen/logistics/config'
 import { readSelection, sanitizeSelectionRequest } from '@/lib/screen/rubrics/types'
@@ -53,11 +54,24 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       'l2ScoreThreshold', 'scoringRubric', 'rubricApproved',
       'dynamicIntensity', 'voiceAccent', 'wonCandidateId', 'wonNotes',
       'lostReason', 'lostNotes', 'closedAt', 'mustHaves', 'logistics', 'experienceMin', 'experienceMax', 'questionMix', 'conceptRubric', 'knockoutQuestions',
-      'interviewMode', 'workSampleTask', 'rubricSelection',
+      'interviewMode', 'workSampleTask', 'rubricSelection', 'clientId',
     ])
     const safe: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(body)) {
       if (ALLOWED.has(k)) safe[k] = v
+    }
+    // Assign / change the position's client (agency sub-org). The client must
+    // belong to the caller's agency. Agency accounts can't clear it (every
+    // position belongs to a client); Position.company (candidate-facing text)
+    // is left as is.
+    if ('clientId' in safe) {
+      if (safe.clientId === null || safe.clientId === '') {
+        const acct = await prisma.agency.findUnique({ where: { id: access.session.agencyId }, select: { accountType: true } })
+        if (clientRequired(acct?.accountType)) return NextResponse.json({ error: 'Choose a client for this position.', code: 'client_required' }, { status: 400 })
+        safe.clientId = null
+      } else if (!(await agencyClient(access.session.agencyId, safe.clientId))) {
+        return NextResponse.json({ error: 'Client not found.' }, { status: 400 })
+      }
     }
     // Production interview length is platform config (PRODUCTION_INTERVIEW_MINUTES) — never let an update
     // set 20/45/60.
