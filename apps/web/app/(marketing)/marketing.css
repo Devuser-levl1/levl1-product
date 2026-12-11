@@ -247,3 +247,52 @@
   .mk-js [data-reveal]:not(.is-in) { opacity: 1; transform: none; }
   .mk-js .mk-funnel:not(.is-in) .mk-funnel-line { transform: none; }
 }
+
+/* ── Levl1 brand system (pilot-deck look) ─────────────────────────────────
+   Opt-in per page via <BrandScope> (components/marketing/brand-scope.tsx).
+   Overrides the shared --mk-* tokens, so components need no changes. Applied
+   to the whole .mk-root (nav, footer, modals) when the page contains .mk-brand.
+   Light only: the brand is white paper.
+     --ink #0a0a0f  --slate #1c2430  --slate-soft #5a6474
+     --paper #ffffff  --paper-2 #f4f5f7  --line #e4e6ea
+     --indigo #5b2ee0  --indigo-ink #4a1fc0  --indigo-wash #f0ecfc        */
+.mk-root:has(.mk-brand), .mk-root:has(.mk-brand) .mk-light, .mk-brand {
+  --ink: #0a0a0f; --slate: #1c2430; --slate-soft: #5a6474;
+  --paper: #ffffff; --paper-2: #f4f5f7; --line: #e4e6ea;
+  --indigo: #5b2ee0; --indigo-ink: #4a1fc0; --indigo-wash: #f0ecfc;
+  --mk-bg: 255 255 255;
+  --mk-surface: 255 255 255;
+  --mk-mist: 244 245 247;
+  --mk-ink: 10 10 15;
+  --mk-slate: 28 36 48;
+  --mk-muted: 90 100 116;
+  --mk-line: 228 230 234;
+  --mk-accent: 91 46 224;
+  --mk-accent-text: 74 31 192;
+  --mk-accent-soft: 240 236 252;
+  --mk-accent-solid: 91 46 224;
+  --mk-pass: 4 120 87;
+  --mk-flag: 180 83 9;
+  --mk-invert-bg: 10 10 15;
+  --mk-invert-ink: 255 255 255;
+  --mk-invert-muted: 161 161 170;
+  --mk-dot: 10 10 15;
+  --mk-shadow-float: 0 1px 2px rgb(10 10 15 / .06);
+  color-scheme: light;
+}
+/* Display face: resolved on .mk-brand, where next/font defines --font-fraunces. */
+.mk-brand { --mk-font-display: var(--font-fraunces), Georgia, 'Times New Roman', serif; }
+.mk-brand .mk-display, .mk-brand .mk-h1, .mk-brand .mk-h2 { font-weight: 500; letter-spacing: -0.02em; }
+.mk-brand .mk-h3 { letter-spacing: -0.005em; }
+/* No decorative washes: flat panels, quiet status pill. */
+.mk-root:has(.mk-brand) .mk-panel { background-image: none; }
+.mk-root:has(.mk-brand) .mk-badge-live { border-color: transparent; }
+/* Brand bar — thin indigo rule down the left edge, full height. */
+.mk-root:has(.mk-brand)::before {
+  content: ''; position: fixed; left: 0; top: 0; bottom: 0; width: 6px;
+  background: rgb(var(--mk-accent)); z-index: 101; pointer-events: none;
+}
+@media (max-width: 639px) { .mk-root:has(.mk-brand)::before { width: 4px; } }
+/* Black wordmark on the white page, whatever the OS scheme. */
+.mk-root:has(.mk-brand) .mk-logo-light { display: block; }
+.mk-root:has(.mk-brand) .mk-logo-dark { display: none; }

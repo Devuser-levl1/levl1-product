@@ -5,11 +5,14 @@ import { pageMetadata } from '@/lib/marketing/metadata'
 import { Container, SectionHeading } from '@/components/marketing/sections/primitives'
 import { DemoForm } from '@/components/marketing/demo-form'
 import { CONTACT_EMAIL } from '@/config/site'
+import { BrandScope, BRAND_VIEWPORT } from '@/components/marketing/brand-scope'
 
 export const metadata = pageMetadata({ ...demoPage.meta, path: '/demo', og: 'demo' })
+export const viewport = BRAND_VIEWPORT
 
 export default function DemoPage() {
   return (
+    <BrandScope>
     <section className="relative overflow-hidden bg-mk-bg pb-24 pt-32 sm:pt-40">
       <div aria-hidden className="mk-glow" />
       <Container className="relative">
@@ -28,5 +31,6 @@ export default function DemoPage() {
         </div>
       </Container>
     </section>
+    </BrandScope>
   )
 }
