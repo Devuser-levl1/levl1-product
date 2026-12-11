@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionFromRequest } from '@/lib/auth'
+import { recruiterAccess } from '@/lib/screen/recruiter/access'
 import { PRODUCTION_INTERVIEW_MINUTES, effectiveInterviewMinutes } from '@/lib/screen/session/duration'
 import { sanitizeMustHaves } from '@/lib/screen/recruiter/must-haves'
 import { sanitizeLogisticsConfig } from '@/lib/screen/logistics/config'
@@ -40,8 +41,10 @@ export async function POST(req: NextRequest) {
     // Session required; the agency ALWAYS comes from the session. The old
     // `?? body.agencyId` fallback created positions owned by no agency when the
     // session was missing — invisible to every scoped read ("Position not found").
-    const session  = getSessionFromRequest(req)
-    if (!session) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
+    // Creating a position is a write: Viewers are read-only.
+    const access   = recruiterAccess(req, { edit: true })
+    if (!access.ok) return NextResponse.json({ error: access.error }, { status: access.status })
+    const session  = access.session
     const body     = await req.json()
     const agencyId = session.agencyId
 

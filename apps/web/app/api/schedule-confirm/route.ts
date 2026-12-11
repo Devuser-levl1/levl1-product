@@ -47,10 +47,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Mark slot as booked if slotId provided
+    // Scoped to the candidate's own position, so a slot id from another agency
+    // (or another position) is never touched.
     if (slotId) {
-      await prisma.interviewSlot.update({
-        where: { id: slotId },
-        data: { isBooked: true, candidateId },
+      await prisma.interviewSlot.updateMany({
+        where: { id: String(slotId), positionId: candidate.positionId },
+        data: { isBooked: true, candidateId: candidate.id },
       }).catch(() => {}) // non-critical
     }
 
