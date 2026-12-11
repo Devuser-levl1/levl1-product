@@ -89,7 +89,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       // Sandbox only: the candidate context the admin seeded (same facts state the engine keeps).
       ...(interview.isSandbox ? { sandbox: { facts: sanitizeFacts((sandboxConfig as { facts?: unknown } | null)?.facts), label: (sandboxConfig as { label?: string } | null)?.label ?? null } } : {}),
       // Interviewer test harness: only for a sandbox run opened by a platform admin.
-      ...((interview.isSandbox || interview.isDemo) && (sandboxConfig as { harness?: unknown } | null)?.harness && isAdmin(req as NextRequest) ? { harness: (sandboxConfig as { harness: Record<string, unknown> }).harness } : {}),
+      ...((interview.isSandbox || interview.isDemo) && (sandboxConfig as { harness?: unknown } | null)?.harness && await isAdmin(req as NextRequest) ? { harness: (sandboxConfig as { harness: Record<string, unknown> }).harness } : {}),
     }))
   } catch (err) {
     console.error('GET /api/interviews/[id] error:', err)

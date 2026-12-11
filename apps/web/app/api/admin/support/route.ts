@@ -5,6 +5,6 @@ import { supportInbox } from '@/lib/admin/data'
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   return NextResponse.json(await supportInbox())
 }

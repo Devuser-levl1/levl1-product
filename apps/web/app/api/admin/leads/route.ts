@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 // GET — try-it-live demo leads (Screen + Solve) and "Talk to us" requests.
 // ?format=csv&kind=demo|requests downloads a spreadsheet.
 export async function GET(req: NextRequest) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   const data = await leads()
   const q = new URL(req.url).searchParams
   if (q.get('format') !== 'csv') return NextResponse.json(data)

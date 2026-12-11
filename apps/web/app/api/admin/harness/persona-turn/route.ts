@@ -13,7 +13,7 @@ export const maxDuration = 60
 // The simulated candidate's next reply (interviewer test harness, admin-only).
 // Only ever answers for a HARNESS sandbox run; never touches real interviews.
 export async function POST(req: NextRequest) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   if (!harnessEnabled()) return NextResponse.json({ error: 'harness disabled' }, { status: 403 })
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
   const interviewId = typeof body.interviewId === 'string' ? body.interviewId : ''

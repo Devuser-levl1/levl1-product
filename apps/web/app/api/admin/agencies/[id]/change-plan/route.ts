@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 const VALID_PLANS = ['trial', 'starter', 'professional', 'enterprise', 'expired']
 
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const denied = requireAdmin(req)
+  const denied = await requireAdmin(req)
   if (denied) return denied
 
   try {

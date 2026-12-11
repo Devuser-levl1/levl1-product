@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 //   GET  → recent sandbox runs + what a run can be based on
 //   POST → create a run; the admin then opens /interview/<id> (the real room)
 export async function GET(req: NextRequest) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   if (!sandboxEnabled()) return NextResponse.json({ enabled: false })
   const [runs, positions] = await Promise.all([
     prisma.interview.findMany({
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   if (!sandboxEnabled()) return NextResponse.json({ error: 'The interview sandbox is disabled (INTERVIEW_SANDBOX_ENABLED=0).' }, { status: 403 })
   const input = parseSandboxInput(await req.json().catch(() => ({})))
   if ('error' in input) return NextResponse.json({ error: input.error }, { status: 400 })

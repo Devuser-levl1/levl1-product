@@ -1918,3 +1918,33 @@ model DemoRequest {
   message   String?  @db.Text
   createdAt DateTime @default(now())
 }
+
+// ── Internal admin console team (Levl1 staff, NOT customers) ────────────────
+// Who may sign in to /admin with an email code, besides the permanent owners in
+// env ADMIN_EMAILS (bootstrap + safety net). Owners manage this list in the
+// console; removing someone (removedAt) ends their access on the next request.
+model AdminUser {
+  id          String    @id @default(cuid())
+  email       String    @unique            // normalized (lowercase)
+  name        String?
+  role        String    @default("admin")  // owner | admin
+  addedBy     String                        // actor email
+  lastLoginAt DateTime?
+  removedAt   DateTime?
+  removedBy   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Append-only log of admin-console auth + team changes.
+// action: login | login_failed | logout | token_login | member_added |
+//         member_removed | role_changed
+model AdminAuditEvent {
+  id        String   @id @default(cuid())
+  actor     String   // email, 'break-glass' or 'system'
+  action    String
+  target    String?  // affected email, if any
+  detail    Json?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}

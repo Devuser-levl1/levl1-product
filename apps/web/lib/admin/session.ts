@@ -1,12 +1,15 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 
 // ── Internal admin console: identity + signed session (server, Node) ────────
-// Passwordless: an allowlisted team email gets a one-time code by email and
-// receives a signed session cookie. No password, no shared secret in the
-// cookie. ADMIN_SECRET_TOKEN survives only as a logged break-glass login.
+// Passwordless: a team email gets a one-time code by email and receives a
+// signed session cookie. No password, no shared secret in the cookie.
+// ADMIN_SECRET_TOKEN survives only as a logged break-glass login.
 //
-//   ADMIN_EMAILS          who may sign in — comma-separated exact emails and/or
-//                         "@domain" entries. Empty/unset = nobody (fails closed).
+// WHO may sign in (lib/admin/team.ts): the admin team managed in the console
+// (AdminUser), plus the permanent OWNERS in env:
+//   ADMIN_EMAILS          permanent owners — comma-separated exact emails and/or
+//                         "@domain" entries. Bootstrap + safety net; can't be
+//                         removed from the UI.
 //   ADMIN_SESSION_SECRET  HMAC key for the session cookie (falls back to JWT_SECRET).
 //
 // Cookie format (also verified at the edge by middleware.ts):
@@ -20,8 +23,8 @@ export interface AdminIdentity { email: string; method: AdminMethod; expiresAt: 
 export function adminAllowlist(): string[] {
   return (process.env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
 }
-/** Is this email allowed into the admin console? (exact match or @domain entry) */
-export function isAdminEmail(email: string | null | undefined): boolean {
+/** Is this email a permanent owner from env ADMIN_EMAILS? (exact match or @domain entry) */
+export function isEnvOwner(email: string | null | undefined): boolean {
   if (!email) return false
   const e = email.trim().toLowerCase()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return false
@@ -38,6 +41,7 @@ export function signAdminSession(email: string, method: AdminMethod, ttlMs = ADM
   return `${payload}.${b64(createHmac('sha256', key).update(payload).digest())}`
 }
 
+/** Signature + expiry only. Team membership is checked by lib/adminAuth.ts (async, DB). */
 export function verifyAdminSession(value: string | null | undefined): AdminIdentity | null {
   const key = secret()
   if (!key || !value) return null
@@ -49,8 +53,6 @@ export function verifyAdminSession(value: string | null | undefined): AdminIdent
   try {
     const p = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { e?: string; m?: string; x?: number }
     if (!p.e || (p.m !== 'otp' && p.m !== 'token') || typeof p.x !== 'number' || p.x < Date.now()) return null
-    // Removing someone from ADMIN_EMAILS ends their session at once (OTP sessions).
-    if (p.m === 'otp' && !isAdminEmail(p.e)) return null
     return { email: p.e, method: p.m, expiresAt: p.x }
   } catch { return null }
 }

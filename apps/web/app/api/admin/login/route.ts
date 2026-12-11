@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { timingSafeEqual } from 'crypto'
 import { ADMIN_SESSION_COOKIE, logAdminAuth, signAdminSession } from '@/lib/admin/session'
+import { auditAdmin } from '@/lib/admin/team'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
     }
     const session = signAdminSession('break-glass@levl1.internal', 'token', TOKEN_TTL_MS)
     if (!session) return NextResponse.json({ error: 'Admin sessions are not configured (ADMIN_SESSION_SECRET / JWT_SECRET).' }, { status: 500 })
-    console.warn(JSON.stringify({ evt: 'admin_login', method: 'break_glass_token', ip, at: new Date().toISOString() }))
+    await auditAdmin('break-glass', 'token_login', null, { ip })
     const res = NextResponse.json({ ok: true })
     res.cookies.set(ADMIN_SESSION_COOKIE, session, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: Math.floor(TOKEN_TTL_MS / 1000) })
     return res

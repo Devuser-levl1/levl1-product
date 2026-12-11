@@ -46,7 +46,7 @@ export default function AdminLogin() {
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}><ScreenLogo height={28} tone="auto" /></div>
         <div className="lv-card" style={{ padding: 24, boxShadow: 'none' }}>
           <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--lv-text)', margin: '0 0 4px', fontFamily: 'var(--lv-font-display)' }}>Admin console</h1>
-          <p style={{ fontSize: 13, color: 'var(--lv-text-muted)', margin: '0 0 18px' }}>Internal team only.</p>
+          <p style={{ fontSize: 13, color: 'var(--lv-text-muted)', margin: '0 0 18px' }}>Levl1 team only. Access is by invitation: an owner adds you under Admin team, then you sign in here with your work email — no password.</p>
 
           {step === 'email' && (
             <form onSubmit={requestCode} style={{ display: 'grid', gap: 14 }}>

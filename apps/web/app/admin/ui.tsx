@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { LayoutDashboard, Mic, Code2, Users2, Building2, Megaphone, HeartPulse, LifeBuoy, FlaskConical, TestTubes, LogOut } from 'lucide-react'
+import { LayoutDashboard, Mic, Code2, Users2, Building2, Megaphone, HeartPulse, LifeBuoy, FlaskConical, TestTubes, LogOut, UserCog } from 'lucide-react'
 import { ScreenLogo } from '@/components/screen/brand/ScreenLogo'
 import { PRODUCTS } from '@/config/site'
 
@@ -29,6 +29,7 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
     { href: '/admin/interview-sandbox', label: 'Interview sandbox', icon: <FlaskConical {...ICON} /> },
     { href: '/admin/interview-harness', label: 'Test harness', icon: <TestTubes {...ICON} /> },
   ] },
+  { group: 'Settings', items: [{ href: '/admin/team', label: 'Admin team', icon: <UserCog {...ICON} /> }] },
 ]
 
 const isActive = (path: string, href: string) => (href === '/admin' ? path === '/admin' : path === href || path.startsWith(`${href}/`))

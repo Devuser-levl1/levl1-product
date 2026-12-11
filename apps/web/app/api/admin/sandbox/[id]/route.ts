@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 // logistics + culture-fit results, integrity summary and report status.
 // Only rows with isSandbox=true are ever returned or deleted here.
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   if (!sandboxEnabled()) return NextResponse.json({ error: 'disabled' }, { status: 403 })
   const iv = await prisma.interview.findFirst({
     where: { id: params.id, isSandbox: true },
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   const iv = await prisma.interview.findFirst({ where: { id: params.id, isSandbox: true }, select: { id: true, candidateId: true, positionId: true } })
   if (!iv) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   await deleteSandboxRun(iv)

@@ -11,7 +11,7 @@ const harnessRun = (id: string) => prisma.interview.findFirst({
 
 // GET — where a harness run is (for the runner to wait on the report).
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   const iv = await harnessRun(params.id)
   const h = (iv?.sandboxConfig as { harness?: { log?: unknown[]; result?: unknown } } | null)?.harness
   if (!iv || !h) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 // POST { log } — the room's harness runtime saves its event log at the end.
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   const iv = await harnessRun(params.id)
   const cfg = (iv?.sandboxConfig ?? null) as Record<string, unknown> | null
   if (!iv || !cfg?.harness) return NextResponse.json({ error: 'Not found' }, { status: 404 })

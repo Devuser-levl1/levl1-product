@@ -24,7 +24,7 @@ export const dynamic = 'force-dynamic'
 //   GET  → persona library + recent harness runs (with their results)
 //   POST { personaId, seed?, mode? } → create a run; the runner opens /interview/<id>
 export async function GET(req: NextRequest) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   const enabled = harnessEnabled() && sandboxEnabled()
   const personas = loadPersonas().map((p) => ({ id: p.id, name: p.name, summary: p.summary, scoreBand: p.expect.scoreBand, focus: p.expect.focus ?? [] }))
   const runs = enabled ? await prisma.interview.findMany({
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   if (!harnessEnabled() || !sandboxEnabled()) return NextResponse.json({ error: 'The interviewer test harness is disabled.' }, { status: 403 })
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
   const persona = getPersona(String(body.personaId ?? ''))

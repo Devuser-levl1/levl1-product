@@ -16,7 +16,7 @@ export const maxDuration = 120
 // Deterministic checks first; the fuzzy ones (was the clarification rephrased,
 // was the contradiction probed) go to an LLM judge and are labelled "judged".
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
-  const denied = requireAdmin(req); if (denied) return denied
+  const denied = await requireAdmin(req); if (denied) return denied
   const iv = await prisma.interview.findFirst({
     where: { id: params.id, isDemo: true },
     select: { id: true, status: true, terminationReason: true, reportStatus: true, reportError: true, questionResponses: true, sandboxConfig: true,

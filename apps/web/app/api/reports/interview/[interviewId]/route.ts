@@ -47,7 +47,7 @@ export async function GET(
     // anonymous prospect who just took the demo views their own report.
     // Sandbox runs (internal test tool) are visible to platform admins only.
     if (interview.isSandbox) {
-      if (!isAdmin(req)) return NextResponse.json({ error: 'Interview not found' }, { status: 404 })
+      if (!await isAdmin(req)) return NextResponse.json({ error: 'Interview not found' }, { status: 404 })
     } else if (!interview.isDemo) {
       const session = getSessionFromRequest(req)
       if (!session) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })

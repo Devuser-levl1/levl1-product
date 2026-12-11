@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { sendEmail } from '@/lib/emailService'
 import { normalizeEmail } from '@/lib/screen/auth/email'
 import { createOtp, OTP_TTL_MINUTES } from '@/lib/screen/auth/otp'
-import { isAdminEmail, logAdminAuth } from '@/lib/admin/session'
+import { logAdminAuth } from '@/lib/admin/session'
+import { adminAccess } from '@/lib/admin/team'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,13 +11,13 @@ export const dynamic = 'force-dynamic'
 // rate-limited per email + IP) under an "admin:" key, so it never touches a
 // recruiter's own login code. The response is the same whether or not the
 // email is allowlisted (no account enumeration); only allowlisted emails get mail.
-const GENERIC = { ok: true, message: 'If that email is on the team list, a sign-in code is on its way.' }
+const GENERIC = { ok: true, message: 'If that email is on the admin team, a sign-in code is on its way.' }
 
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as { email?: unknown }
   const email = normalizeEmail(String(body.email ?? ''))
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0]?.trim() || null
-  if (!isAdminEmail(email)) {
+  if (!(await adminAccess(email))) {
     logAdminAuth('admin_otp_refused', { reason: 'not_allowlisted', ip })
     return NextResponse.json(GENERIC)
   }
