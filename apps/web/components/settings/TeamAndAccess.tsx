@@ -2,17 +2,19 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { ShieldCheck, LogOut, MailCheck, UserPlus, Trash2, RefreshCw } from 'lucide-react'
+import { ShieldCheck, LogOut, MailCheck, UserPlus, Trash2, RefreshCw, Search } from 'lucide-react'
 import { Alert, Badge, Button, useConfirm } from '@/components/screen/ui'
 import { ROLE_INFO, SCREEN_ROLES, type ScreenRole } from '@/lib/screen/auth/rbac'
 
 // ── Settings: account security + team & roles (Screen-scoped) ─────────────
 // Account: re-verify sign-in email (one-time code), sign out other devices /
 // everywhere. Screen auth is email + one-time code — there is no password.
-// Team: admins invite (business email), change roles, revoke invites, remove
-// members. Everyone else sees the team read-only.
+// Team: admins invite (business email), change roles, disable / re-enable,
+// revoke invites, remove members; everyone can search the list and see each
+// person's status (active / invited / disabled), role and last sign-in.
+// Everyone else sees the team read-only. Scoped to the signed-in workspace.
 
-interface Member { id: string; name: string; email: string; role: ScreenRole; lastLoginAt: string | null }
+interface Member { id: string; name: string; email: string; role: ScreenRole; lastLoginAt: string | null; status?: 'active' | 'disabled' }
 interface Invite { id: string; name: string; email: string; role: ScreenRole; expired: boolean; invitedAt: string | null }
 
 const sub: React.CSSProperties = { fontSize: 13, color: 'var(--lv-text-muted)', margin: '4px 0 16px' }
@@ -103,6 +105,7 @@ export function TeamManagement({ onAccess }: { onAccess?: (a: { canManage: boole
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<ScreenRole>('recruiter')
   const [busy, setBusy] = useState<string | null>(null)
+  const [q, setQ] = useState('')
   const [confirm, confirmDialog] = useConfirm()
 
   const load = useCallback(async () => {
@@ -136,6 +139,10 @@ export function TeamManagement({ onAccess }: { onAccess?: (a: { canManage: boole
   }
 
   if (!data) return <section className="lv-card lv-card--pad"><h2 className="lv-card__title">Team &amp; roles</h2><p style={sub}>Loading…</p></section>
+  const needle = q.trim().toLowerCase()
+  const hit = (...parts: string[]) => !needle || parts.join(' ').toLowerCase().includes(needle)
+  const users = data.users.filter((u) => hit(u.name, u.email, ROLE_INFO[u.role].label, u.status === 'disabled' ? 'disabled' : 'active'))
+  const invites = data.invites.filter((i) => hit(i.name, i.email, ROLE_INFO[i.role].label, 'invited pending', i.expired ? 'expired' : ''))
   const admin = data.canManage
 
   return (
@@ -144,18 +151,34 @@ export function TeamManagement({ onAccess }: { onAccess?: (a: { canManage: boole
       <h2 id="team-h" className="lv-card__title">Team &amp; roles</h2>
       <p style={sub}>{admin ? 'Invite teammates by work email and choose what each role can do.' : 'People in this workspace. Only admins can invite members or change roles.'}</p>
 
-      {data.users.map((u) => (
-        <div key={u.id} style={row}>
+      {(data.users.length + data.invites.length > 4 || q) && (
+        <div style={{ position: 'relative', margin: '0 0 8px' }}>
+          <Search size={14} aria-hidden="true" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lv-text-muted)' }} />
+          <input className="lv-input" type="search" aria-label="Search team members" placeholder="Search by name, email, role or status" value={q} onChange={(e) => setQ(e.target.value)} style={{ paddingLeft: 30 }} />
+        </div>
+      )}
+
+      {users.map((u) => (
+        <div key={u.id} style={{ ...row, ...(u.status === 'disabled' ? { opacity: 0.75 } : {}) }}>
           <div style={{ flex: 1, minWidth: 200 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lv-text)' }}>{u.name}{u.id === data.me && <span style={{ fontWeight: 400, color: 'var(--lv-text-muted)' }}> (you)</span>}</div>
             <div style={{ fontSize: 12, color: 'var(--lv-text-muted)' }}>{u.email} · {ago(u.lastLoginAt)}</div>
           </div>
-          {admin
+          <Badge tone={u.status === 'disabled' ? 'warning' : 'success'}>{u.status === 'disabled' ? 'Disabled' : 'Active'}</Badge>
+          {admin && u.status === 'disabled'
+            ? <Badge tone="neutral">{ROLE_INFO[u.role].label}</Badge>
+            : admin
             ? <select aria-label={`Role for ${u.email}`} value={u.role} disabled={busy === `role:${u.id}`} className="lv-select" style={sel}
                 onChange={(e) => call(`role:${u.id}`, 'PATCH', { userId: u.id, role: e.target.value }, `${u.name} is now ${ROLE_INFO[e.target.value as ScreenRole].label}`)}>
                 {SCREEN_ROLES.map((r) => <option key={r} value={r}>{ROLE_INFO[r].label}</option>)}
               </select>
             : <Badge tone={u.role === 'admin' ? 'brand' : 'neutral'}>{ROLE_INFO[u.role].label}</Badge>}
+          {admin && u.id !== data.me && (u.status === 'disabled'
+            ? <Button size="sm" variant="secondary" loading={busy === `en:${u.id}`} onClick={() => call(`en:${u.id}`, 'PATCH', { userId: u.id, enabled: true }, `${u.name} can sign in again`)}>Enable</Button>
+            : <Button size="sm" variant="secondary" loading={busy === `dis:${u.id}`}
+                onClick={async () => {
+                  if (await confirm({ title: `Disable ${u.name}?`, description: `${u.email} is signed out everywhere and can't sign in until you enable them again. They stay on the team; their interviews and reports are kept.`, confirmLabel: 'Disable member', destructive: true })) void call(`dis:${u.id}`, 'PATCH', { userId: u.id, enabled: false }, `${u.name} is disabled`)
+                }}>Disable</Button>)}
           {admin && u.id === data.me && <span aria-hidden="true" style={{ width: 32, flexShrink: 0 }} />}
           {admin && u.id !== data.me && (
             <Button size="sm" variant="ghost" iconOnly aria-label={`Remove ${u.email}`} loading={busy === `rm:${u.id}`}
@@ -168,7 +191,7 @@ export function TeamManagement({ onAccess }: { onAccess?: (a: { canManage: boole
         </div>
       ))}
 
-      {data.invites.map((i) => (
+      {invites.map((i) => (
         <div key={i.id} style={row}>
           <div style={{ flex: 1, minWidth: 200 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lv-text)' }}>{i.email}</div>
@@ -181,6 +204,8 @@ export function TeamManagement({ onAccess }: { onAccess?: (a: { canManage: boole
           </>}
         </div>
       ))}
+
+      {needle && users.length + invites.length === 0 && <p style={{ ...sub, margin: '8px 0' }}>No one matches “{q.trim()}”.</p>}
 
       {admin && (
         <div style={{ ...row, gap: 8 }}>

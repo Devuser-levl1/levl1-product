@@ -642,6 +642,11 @@ export default function SettingsPage() {
 
       {/* Billing */}
       <Section title="Billing & Plan" description="Manage your subscription and usage">
+        {access?.canManage && (
+          <a href="/settings/usage" style={{ alignSelf: 'flex-start', fontSize: 13, fontWeight: 600, color: 'var(--lv-brand)' }}>
+            See detailed usage — by role, by team member, and recent interviews →
+          </a>
+        )}
         {/* Current plan card */}
         <div style={{
           background: 'var(--lv-surface-sunken)',

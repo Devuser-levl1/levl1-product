@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
     const user = await prisma.user.upsert({
       where: { email },
       create: { name: name?.trim() || member.name, email, role, agencyId: member.agencyId, emailVerified: true },
-      update: { name: name?.trim() || member.name, role, emailVerified: true, disabledAt: null },
+      update: { name: name?.trim() || member.name, role, emailVerified: true, disabledAt: null, deactivatedAt: null },
       select: { id: true },
     })
     noteUserChange(user.id, { role, disabled: false })

@@ -228,6 +228,11 @@ model User {
   // devices"); disabledAt = removed from the workspace (cannot sign in).
   sessionsValidAfter  DateTime?
   disabledAt          DateTime?
+  // Reversible "disable" (Team & roles): set together WITH disabledAt, so every
+  // existing access check already rejects the user; this marker keeps them on
+  // the team list as "Disabled" so an admin can re-enable them. disabledAt
+  // without deactivatedAt = removed (hidden from the team).
+  deactivatedAt       DateTime?
   emailReverifiedAt   DateTime?
   createdAt          DateTime  @default(now())
 }

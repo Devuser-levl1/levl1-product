@@ -43,9 +43,10 @@ export async function inviteMember(opts: { agencyId: string; inviterName: string
   if (!isScreenRole(opts.role)) return { email, ok: false, error: 'Pick a role: admin, recruiter or viewer.' }
   const role = opts.role
 
-  const existing = await prisma.user.findUnique({ where: { email }, select: { agencyId: true, disabledAt: true } })
+  const existing = await prisma.user.findUnique({ where: { email }, select: { agencyId: true, disabledAt: true, deactivatedAt: true } })
   if (existing && existing.agencyId !== opts.agencyId) return { email, ok: false, error: 'This email already belongs to another Screen workspace.' }
   if (existing && !existing.disabledAt) return { email, ok: false, error: 'Already a member of this workspace.' }
+  if (existing && existing.deactivatedAt) return { email, ok: false, error: 'This member is disabled. Enable them in Team & roles instead of inviting again.' }
 
   const agency = await prisma.agency.findUnique({ where: { id: opts.agencyId }, select: { name: true } })
   if (!agency) return { email, ok: false, error: 'Workspace not found.' }
@@ -108,12 +109,37 @@ export async function changeRole(opts: { agencyId: string; actorId: string; user
  */
 export async function removeMember(opts: { agencyId: string; actorId: string; userId: string }) {
   if (opts.userId === opts.actorId) return { ok: false as const, status: 400, error: 'You can\'t remove yourself. Ask another admin.' }
-  const u = await prisma.user.findFirst({ where: { id: opts.userId, agencyId: opts.agencyId, disabledAt: null }, select: { id: true, role: true, email: true } })
+  // Active OR disabled members can be removed (removed = hidden from the team).
+  const u = await prisma.user.findFirst({ where: { id: opts.userId, agencyId: opts.agencyId, OR: [{ disabledAt: null }, { deactivatedAt: { not: null } }] }, select: { id: true, role: true, email: true, disabledAt: true } })
   if (!u) return { ok: false as const, status: 404, error: 'Member not found.' }
-  if (u.role === 'admin' && (await activeAdminCount(opts.agencyId)) <= 1) return { ok: false as const, status: 400, error: 'You can\'t remove the last admin.' }
+  if (!u.disabledAt && u.role === 'admin' && (await activeAdminCount(opts.agencyId)) <= 1) return { ok: false as const, status: 400, error: 'You can\'t remove the last admin.' }
   const now = new Date()
-  await prisma.user.update({ where: { id: u.id }, data: { disabledAt: now, sessionsValidAfter: now } })
+  await prisma.user.update({ where: { id: u.id }, data: { disabledAt: u.disabledAt ?? now, deactivatedAt: null, sessionsValidAfter: now } })
   await prisma.teamMember.deleteMany({ where: { agencyId: opts.agencyId, email: u.email } })
+  noteUserChange(u.id, { disabled: true, validAfter: now })
+  return { ok: true as const }
+}
+
+/**
+ * Disable (revoke access, keep on the team) or re-enable a member. Disabling
+ * sets disabledAt — so sign-in, sessions and every guard already reject them —
+ * plus deactivatedAt, which keeps them listed as "Disabled". Their interviews,
+ * reports and history are untouched either way.
+ */
+export async function setMemberEnabled(opts: { agencyId: string; actorId: string; userId: string; enabled: boolean }) {
+  if (opts.userId === opts.actorId) return { ok: false as const, status: 400, error: 'You can\'t disable yourself. Ask another admin.' }
+  const u = await prisma.user.findFirst({ where: { id: opts.userId, agencyId: opts.agencyId }, select: { id: true, role: true, disabledAt: true, deactivatedAt: true } })
+  if (!u) return { ok: false as const, status: 404, error: 'Member not found.' }
+  if (opts.enabled) {
+    if (!u.deactivatedAt) return u.disabledAt ? { ok: false as const, status: 404, error: 'Member not found.' } : { ok: true as const }
+    await prisma.user.update({ where: { id: u.id }, data: { disabledAt: null, deactivatedAt: null } })
+    noteUserChange(u.id, { disabled: false })
+    return { ok: true as const }
+  }
+  if (u.disabledAt) return u.deactivatedAt ? { ok: true as const } : { ok: false as const, status: 404, error: 'Member not found.' }
+  if (u.role === 'admin' && (await activeAdminCount(opts.agencyId)) <= 1) return { ok: false as const, status: 400, error: 'You can\'t disable the last admin.' }
+  const now = new Date()
+  await prisma.user.update({ where: { id: u.id }, data: { disabledAt: now, deactivatedAt: now, sessionsValidAfter: now } })
   noteUserChange(u.id, { disabled: true, validAfter: now })
   return { ok: true as const }
 }
