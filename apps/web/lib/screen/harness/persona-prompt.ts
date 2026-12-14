@@ -5,7 +5,14 @@ import { roll, type Persona } from './persona'
 
 const KNOWLEDGE_TEXT: Record<string, string> = {
   strong: 'STRONG — correct, specific and well-structured: concrete examples from your own work, numbers, trade-offs, what you would do differently.',
-  shallow: 'SHALLOW — fluent and confident, you name the right concepts but stay generic: no numbers, no concrete example, no trade-offs. Never say you are unsure.',
+  // Must STAY shallow under probing: the first harness runs scored 72-74 because
+  // the simulator answered every follow-up correctly (mechanism, TTLs, tools),
+  // i.e. it played a competent candidate. The live scorer itself rates genuinely
+  // shallow answers 3-4/10 (verified directly, 2026-12-11).
+  shallow: 'SHALLOW — fluent and confident, but your knowledge is surface-level: you know the NAMES of the right concepts, not how they work. ' +
+    'Name the concept and stay at that level. NEVER explain the mechanism (how or why it works, step by step), never give concrete values, settings, numbers, named tools with reasons, a specific example from your own work, or a trade-off. ' +
+    'At most ONE vague specific per answer. When the interviewer probes for detail, do NOT supply it: restate the concept in other words, appeal to "best practices", "it depends on the use case", or "we followed the standard approach", or pivot to a related buzzword. ' +
+    'For questions about your own work, describe it in general terms ("I improved stability", "I handled the backend") without saying what you actually did or decided. Never say you are unsure.',
   absent: 'ABSENT — you do not really know: give a short vague answer, sometimes a plainly wrong one, or say you are not sure.',
   admitted_gap: 'NOT OWNED — you did not own this: say so candidly first ("I wasn\'t directly involved in that — the platform team handled it"). If the interviewer then asks what you relied on it for, what went wrong when it was weak, or how you worked with the owners, give real applied detail from where you sat.',
 }
