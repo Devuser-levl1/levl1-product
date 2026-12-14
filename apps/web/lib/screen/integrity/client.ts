@@ -26,6 +26,7 @@ export interface IntegrityClientOptions {
   onFlag?: (e: IntegrityEventInput) => void   // high-confidence → live notice
   onFaceSample?: (faceCount: number) => void  // every CV sample → recruiter Control Room heartbeat
   faceIntervalMs?: number
+  endpoint?: string                           // where events go (default: the Screen route)
 }
 
 const NO_FACE_MS = 4000        // sustained absence before flagging
@@ -237,11 +238,12 @@ export class IntegrityMonitorClient {
     if (this.queue.length === 0) return
     const events = this.queue.splice(0, this.queue.length)
     const payload = JSON.stringify({ interviewId: this.opts.interviewId, events })
+    const url = this.opts.endpoint ?? '/api/interview/integrity'
     try {
       if (final && navigator.sendBeacon) {
-        navigator.sendBeacon('/api/interview/integrity', new Blob([payload], { type: 'application/json' }))
+        navigator.sendBeacon(url, new Blob([payload], { type: 'application/json' }))
       } else {
-        fetch('/api/interview/integrity', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: final }).catch(() => {})
+        fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: final }).catch(() => {})
       }
     } catch { /* never block the interview on telemetry */ }
   }

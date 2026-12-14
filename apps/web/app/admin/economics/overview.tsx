@@ -16,7 +16,7 @@ export function Overview() {
   const variable = p.direct[basis] + p.shared[basis]
   const loaded = p.metered && p.fixed ? variable + p.fixed[basis] : null
   const b = d.buckets
-  const totalVariable = b.direct[basis] + b.incomplete[basis] + b.setup[basis] + b.internal[basis] + b.solve[basis]
+  const totalVariable = b.direct[basis] + b.incomplete[basis] + b.setup[basis] + b.internal[basis] + b.solve[basis] + b.interview[basis]
   const s = p.stats[basis]
   const conv = (v: number) => (cur === 'INR' && fx ? v * fx : v)
   const hist = p.histogram[basis].map((h) => ({ label: `${formatMoney(conv(h.from), cur)} – ${formatMoney(conv(h.to), cur)}`, count: h.count }))
@@ -90,6 +90,7 @@ export function Overview() {
         <Metric label="Setting up roles" value={money(b.setup[basis])} hint={d.resumes.parsed ? `Questions, rubrics, résumés. ${d.resumes.ocr} of ${d.resumes.parsed} résumés needed OCR` : 'Questions, rubrics, résumés'} />
         <Metric label="Demos and testing" value={money(b.internal[basis])} hint="Public demo, sandbox, harness" />
         <Metric label="Solve take-homes" value={money(b.solve[basis])} hint="Not part of interview cost" />
+        <Metric label="Human-led interviews" value={money(b.interview[basis])} hint="Stage 3. Not part of AI interview cost" />
         {b.other[basis] > 0 && <Metric label="Outside Screen and Solve" value={money(b.other[basis])} hint="WhatsApp sent by Hire" />}
       </div>
 

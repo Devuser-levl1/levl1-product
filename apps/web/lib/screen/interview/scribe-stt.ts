@@ -48,6 +48,11 @@ export interface ScribeSttOptions {
   preroll?: () => Float32Array | null
   // Fixpack 8: transform applied to interim + final text (tech-term fix-up).
   normalize?: (text: string) => string
+  // Human-led interview (Stage 3): a conversation, not one answer per question.
+  // Keep the socket open and report every utterance as it ends.
+  continuous?: boolean
+  // Use this mic stream instead of opening one (its tracks are NOT stopped here).
+  stream?: MediaStream
 }
 
 const num = (v: string | undefined, d: number, min: number, max: number) => {
@@ -185,7 +190,7 @@ export class ScribeStt {
       // Token + mic in parallel (was sequential: ~one round-trip saved per turn).
       const [tok, stream] = await Promise.all([
         takeToken(),
-        navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }),
+        this.opts.stream ?? navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }),
       ])
       this.stream = stream
       if (this.stopped) { this.cleanup(); return false }
@@ -296,6 +301,12 @@ export class ScribeStt {
     if (this.ended) return
     const text = this.fix(this.committed.join(' ').replace(/\s+/g, ' ').trim())
     if (!text) return
+    if (this.opts.continuous) {
+      const words = this.words
+      this.committed = []; this.words = []
+      this.handlers.onUtteranceEnd?.(text, words)
+      return
+    }
     this.ended = true
     harnessRuntime()?.utteranceEnd(text)
     this.handlers.onUtteranceEnd?.(text, this.words)
@@ -349,6 +360,9 @@ export class ScribeStt {
     }
   }
 
+  /** Continuous sessions: report the audio sent since the last call (metering), without ending the session. */
+  flushUsage() { if (this.sentSamples) { const secs = this.sentSamples / TARGET_RATE; this.sentSamples = 0; try { this.handlers.onUsage?.(secs, this.model) } catch {} } }
+
   stop() { this.stopped = true; this.clearGrace(); this.cleanup(); harnessRuntime()?.detachStt(this) }
 
   /** Harness only: feed a Scribe message exactly as the socket would. */
@@ -362,7 +376,7 @@ export class ScribeStt {
     this.node = null; this.source = null; this.audioCtx = null
     try { if (this.ws && this.ws.readyState <= WebSocket.OPEN) this.ws.close() } catch {}
     this.ws = null
-    this.stream?.getTracks().forEach((t) => t.stop())
+    if (!this.opts.stream) this.stream?.getTracks().forEach((t) => t.stop())
     this.stream = null
     this.queue = []; this.replay = []
   }

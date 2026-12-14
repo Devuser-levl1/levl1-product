@@ -15,6 +15,7 @@ export const METRICS = {
   llm_cache_read_tokens:  { label: 'Cache read tokens', driver: 'llm', per: 1_000_000, unit: '1M tokens', raw: 'tokens' },
   code_runs:              { label: 'Code runs', driver: 'other', per: 1, unit: 'run', raw: 'runs' },
   whatsapp_messages:      { label: 'WhatsApp messages', driver: 'other', per: 1, unit: 'message', raw: 'messages' },
+  relay_gb:               { label: 'Video relay', driver: 'other', per: 1, unit: 'GB relayed', raw: 'GB' },
 } as const satisfies Record<string, { label: string; driver: Driver; per: number; unit: string; raw: string }>
 
 export type CostMetric = keyof typeof METRICS
@@ -24,7 +25,7 @@ export const PROVIDERS = {
   elevenlabs: { name: 'ElevenLabs', url: 'https://elevenlabs.io/pricing/api' },
   anthropic:  { name: 'Anthropic (Claude)', url: 'https://claude.com/pricing#api' },
   judge0:     { name: 'Judge0 (code runs)', url: 'https://rapidapi.com/judge0-official/api/judge0-ce/pricing' },
-  twilio:     { name: 'Twilio (WhatsApp)', url: 'https://www.twilio.com/en-us/whatsapp/pricing' },
+  twilio:     { name: 'Twilio (WhatsApp, video relay)', url: 'https://www.twilio.com/en-us/whatsapp/pricing' },
 } as const
 export type Provider = keyof typeof PROVIDERS
 export const isProvider = (v: unknown): v is Provider => typeof v === 'string' && Object.prototype.hasOwnProperty.call(PROVIDERS, v)
@@ -39,5 +40,6 @@ export const PURPOSE_LABEL: Record<string, string> = {
   question_set: 'Question set', more_questions: 'Extra questions', jd_parse: 'Job description parsing', jd_generate: 'Job description writing',
   concept_rubric: 'Concept rubric', calibration: 'Rubric & task drafting', task_generate: 'Work-sample task', api_question_set: 'Question set (API)',
   code_run: 'Code runs', solve_defense: 'Solve defense', solve_report: 'Solve verdict', solve_assistant: 'Solve AI assistant',
-  solve_fluency: 'Solve AI-use scoring', solve_provenance: 'Solve code-origin check', harness: 'Test harness', whatsapp: 'WhatsApp messages',
+  solve_fluency: 'Solve AI-use scoring', solve_provenance: 'Solve code-origin check', harness: 'Test harness',
+  live_brief: 'Interview: résumé questions', live_assist: 'Interview: live suggestions and notes', live_suggest: 'Interview: question on request', live_draft: 'Interview: scorecard draft', video_relay: 'Interview: video relay', whatsapp: 'WhatsApp messages',
 }

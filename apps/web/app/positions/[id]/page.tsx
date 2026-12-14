@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, CheckCircle2, Clock, Edit3, Users, FileText,
   BarChart3, Plus, Mail, Download, AlertCircle,
-  Tag, Zap, Target, Shield, Send, Trash2, Trophy, X, ChevronDown, ClipboardList, Link2,
+  Tag, Zap, Target, Shield, Send, Trash2, Trophy, X, ChevronDown, ClipboardList, Link2, Workflow,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import CandidateUploadFlow from '@/components/candidates/CandidateUploadFlow'
@@ -21,6 +21,7 @@ import { ApproverEmailsEditor } from '@/components/positions/ApproverEmails'
 import { RubricSelector } from '@/components/rubrics/RubricSelector'
 import { CalibrationPanel } from '@/components/calibration/CalibrationPanel'
 import { SolvePositionPanel } from '@/components/solve/SolvePositionPanel'
+import { FunnelPanel } from '@/components/funnel/FunnelPanel'
 import { PRODUCTS } from '@/config/site'
 import { PositionContextEditor } from '@/components/positions/PositionContextEditor'
 import { readSelection, type SelectedRubric } from '@/lib/screen/rubrics/types'
@@ -182,8 +183,8 @@ const muted: React.CSSProperties = { fontSize: text.sm, color: lv.textMuted, mar
 const twoCol: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: space[4] }
 const stack = (gap: number): React.CSSProperties => ({ display: 'flex', flexDirection: 'column', gap })
 
-type TabKey = 'overview' | 'questions' | 'candidates' | 'reports' | 'calibration' | 'solve'
-const TAB_KEYS: TabKey[] = ['overview', 'questions', 'candidates', 'reports', 'calibration', 'solve']
+type TabKey = 'overview' | 'questions' | 'candidates' | 'reports' | 'calibration' | 'solve' | 'funnel'
+const TAB_KEYS: TabKey[] = ['overview', 'questions', 'candidates', 'reports', 'calibration', 'solve', 'funnel']
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function PositionDetailPage() {
@@ -626,6 +627,7 @@ export default function PositionDetailPage() {
             { key: 'calibration', label: 'AI draft',  icon: <Tag size={14} aria-hidden="true" /> },
             { key: 'questions',  label: 'Questions',  icon: <Tag size={14} aria-hidden="true" />,       count: allQuestions.length || undefined },
             { key: 'candidates', label: 'Candidates', icon: <Users size={14} aria-hidden="true" />,     count: candidates.length || undefined },
+            { key: 'funnel',     label: 'Funnel',     icon: <Workflow size={14} aria-hidden="true" /> },
             { key: 'solve',      label: PRODUCTS.takeHome.name, icon: <ClipboardList size={14} aria-hidden="true" /> },
             { key: 'reports',    label: 'Reports',    icon: <BarChart3 size={14} aria-hidden="true" />, count: completedCount || undefined },
           ]} />
@@ -638,6 +640,9 @@ export default function PositionDetailPage() {
 
         {/* ─── OVERVIEW TAB ─── */}
         {tab === 'calibration' && <CalibrationPanel positionId={id} onApplied={() => void refreshPosition()} />}
+
+        {/* ─── FUNNEL: this role's stages + who is where ─── */}
+        {tab === 'funnel' && <FunnelPanel positionId={id} onOpenSolve={() => setTab('solve')} onOpenCandidates={() => setTab('candidates')} />}
 
         {/* ─── SOLVE (Stage 2) ─── */}
         {tab === 'solve' && <SolvePositionPanel positionId={id} />}

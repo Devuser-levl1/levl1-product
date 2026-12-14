@@ -14,9 +14,13 @@ interface Props {
   onDone?:   () => void   // Fix 2: signal interview engine that whiteboard is done
   /** true once anything is drawn (false again if every stroke is undone) — lets the room refuse an empty board */
   onContentChange?: (hasContent: boolean) => void
+  /** Shared board (human-led interview): called with a PNG while drawing (throttled) and after each change. */
+  onSnapshot?: (dataUrl: string) => void
+  /** Drawing to start from (rejoining after a dropped connection). */
+  initialImage?: string | null
 }
 
-export default function Whiteboard({ onExport, onDone, onContentChange }: Props) {
+export default function Whiteboard({ onExport, onDone, onContentChange, onSnapshot, initialImage }: Props) {
   const canvasRef          = useRef<HTMLCanvasElement>(null)
   const containerRef       = useRef<HTMLDivElement>(null)
   const [tool, setTool]    = useState<Tool>('pen')
@@ -36,7 +40,17 @@ export default function Whiteboard({ onExport, onDone, onContentChange }: Props)
     if (!ctx) return
     ctx.fillStyle = '#FFFFFF'
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H)
+    if (initialImage) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H); img.src = initialImage }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the starting image only matters once
   }, [])
+
+  // Share the drawing as it happens: at most ~3 a second while drawing, plus the final state.
+  const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const shareSoon = useCallback((ms = 300) => {
+    if (!onSnapshot || snapTimer.current) return
+    snapTimer.current = setTimeout(() => { snapTimer.current = null; const c = canvasRef.current; if (c) onSnapshot(c.toDataURL('image/png')) }, ms)
+  }, [onSnapshot])
+  useEffect(() => { if (history.length) shareSoon(60) }, [history, shareSoon])
 
   const getCtx = () => canvasRef.current?.getContext('2d') ?? null
 
@@ -63,6 +77,7 @@ export default function Whiteboard({ onExport, onDone, onContentChange }: Props)
     const prev = history[history.length - 1]
     ctx.putImageData(prev, 0, 0)
     setHistory((h) => h.slice(0, -1))
+    shareSoon(60)
   }
 
   const exportPng = () => {
@@ -211,6 +226,7 @@ export default function Whiteboard({ onExport, onDone, onContentChange }: Props)
       ctx.putImageData(snapRef.current, 0, 0)
       drawShape(ctx, tool, startPos.current.x, startPos.current.y, pos.x, pos.y)
     }
+    shareSoon()
   }
 
   const handleMouseUp = () => {

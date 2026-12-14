@@ -143,6 +143,22 @@ Full text: apps/web/lib/screen/interview/principles.ts.
 4. Loud, not silent — degraded brain/voice/STT/Judge0 is logged + surfaced, and lowers confidence.
 5. Responsive — no extra round-trips on the live turn; TTS stays streamed.
 
+## Interview (Stage 3) — human-led, AI-assisted
+Code: lib/screen/live, components/live, app/live, app/api/live. Models: LiveInterview*.
+(`Interview` in Prisma is the Stage 1 AI-led Screen session, not this.)
+- A person interviews in our own WebRTC room (peer-to-peer mesh, ≤4 interviewers).
+  The copilot is SILENT: its output goes to interviewer routes only. Candidate
+  responses come from candidateView() in view.ts; never widen it.
+- Signalling, presence and saves go through one `sync` endpoint. A dropped call
+  never ends an interview; only End, consent withdrawal or the sweep does.
+- Scores are entered by people. The AI draft is never prefilled, panel scorecards
+  stay hidden until you submit yours, earlier-stage scores are hidden from interviewers.
+- Identity: a person compares the Screen photo with the check-in photo. No face matching.
+- Candidate notice: lib/screen/live/notice.ts + components/live/LiveNotice.tsx. Keep both
+  true to the code and bump LIVE_NOTICE_VERSION.
+- Funnel per role: Position.funnel + CandidateFunnel (lib/screen/funnel). Score gates move
+  a candidate on or wait for a person; they never reject and never send invitations.
+
 ## Key environment variables
 ```
 DATABASE_URL         Render PostgreSQL connection string
@@ -164,6 +180,8 @@ ELEVENLABS_STT_COMMIT_STRATEGY turn_prediction | vad
 ELEVENLABS_STT_VAD_SILENCE_SECS / ELEVENLABS_STT_COMMIT_GRACE_MS   endpointing overrides (1.4 / 900)
 ELEVENLABS_TTS_AUDIO_TAGS      1 = allow light delivery tags (default off)
 VOICE_TOKEN_SECRET   Signs interview voice tokens (falls back to JWT_SECRET)
+INTERVIEW_TURN       twilio = use Twilio's paid video relay (default off). Or set
+                     INTERVIEW_TURN_URLS / _USERNAME / _CREDENTIAL for another relay
 JUDGE0_API_KEY       Judge0 CE via RapidAPI (X-RapidAPI-Key) — server-only, never NEXT_PUBLIC_
 JUDGE0_API_HOST      judge0-ce.p.rapidapi.com (X-RapidAPI-Host)
 ```

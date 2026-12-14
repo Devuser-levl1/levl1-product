@@ -19,11 +19,11 @@ import { rateAt, unitPrice, type Rate } from './rates'
 export const COST_KIND = 'cost'
 
 export interface CostScope {
-  subjectId?: string | null    // Interview id or SolveSubmission id (resolved below)
+  subjectId?: string | null    // Interview, SolveSubmission or LiveInterview id (resolved below)
   positionId?: string | null
   agencyId?: string | null
   isDemo?: boolean             // force internal (test harness)
-  stage?: 'screen' | 'solve' | 'setup' | 'other'
+  stage?: 'screen' | 'solve' | 'interview' | 'setup' | 'other'
 }
 export interface CostRow { provider: Provider; model?: string | null; metric: CostMetric; quantity: number; quality?: 'measured' | 'client_reported' | 'lower_bound' }
 
@@ -55,7 +55,9 @@ async function resolve(raw: CostScope): Promise<Resolved> {
       const iv = await prisma.interview.findUnique({ where: { id: s.subjectId! }, select: { id: true, isDemo: true, position: pos } })
       if (iv) return { agencyId: iv.position.agencyId ?? 'none', positionId: iv.position.id, clientId: iv.position.clientId, subjectId: iv.id, stage: 'screen', isDemo: iv.isDemo }
       const sv = await prisma.solveSubmission.findUnique({ where: { id: s.subjectId! }, select: { id: true, isDemo: true, agencyId: true, position: pos } })
-      return sv ? { agencyId: sv.agencyId, positionId: sv.position.id, clientId: sv.position.clientId, subjectId: sv.id, stage: 'solve', isDemo: sv.isDemo } : null
+      if (sv) return { agencyId: sv.agencyId, positionId: sv.position.id, clientId: sv.position.clientId, subjectId: sv.id, stage: 'solve', isDemo: sv.isDemo }
+      const lv = await prisma.liveInterview.findUnique({ where: { id: s.subjectId! }, select: { id: true, isDemo: true, agencyId: true, position: pos } })
+      return lv ? { agencyId: lv.agencyId, positionId: lv.position.id, clientId: lv.position.clientId, subjectId: lv.id, stage: 'interview', isDemo: lv.isDemo } : null
     }) : null) ??
     (s.positionId ? await cached(`p:${s.positionId}`, async () => {
       const p = await prisma.position.findUnique({ where: { id: s.positionId! }, select: { id: true, agencyId: true, clientId: true, isDemo: true } })

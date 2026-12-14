@@ -20,7 +20,7 @@ export function isScreenAppRoute(pathname: string): boolean {
 /** Every Screen surface (recruiter app + candidate-facing + interview room +
  *  Solve + reports + auth) — gets the shared display typography via
  *  html[data-lv-type] (screen-ui.css). Never Hire or marketing. */
-const SCREEN_TYPE_SOURCE = '^/(dashboard|positions|reports?|playback|settings|onboarding|admin|interview|interviews|candidate|schedule|solve|approve|signin|signup|accept-invite|forgot-password|reset-password)(/|$)'
+const SCREEN_TYPE_SOURCE = '^/(dashboard|positions|reports?|playback|settings|onboarding|admin|interview|interviews|candidate|schedule|solve|live|approve|signin|signup|accept-invite|forgot-password|reset-password)(/|$)'
 
 export function isScreenSurface(pathname: string): boolean {
   return new RegExp(SCREEN_TYPE_SOURCE).test(pathname)

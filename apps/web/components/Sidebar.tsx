@@ -40,8 +40,8 @@ interface NavItem {
 // ── Navigation model ─────────────────────────────────────────────────────
 // WORKSPACE + LIBRARY are shared by every assessment product (a position and
 // its candidates exist before you choose HOW to assess them; rubrics and tasks
-// score any format). PRODUCTS holds what is specific to one product: today only
-// Screen (AI-led interviews) is live; the others are announced as coming soon.
+// score any format). PRODUCTS holds what is specific to one product: the three
+// stages of the funnel, all live in the app.
 const NAV_WORKSPACE: NavItem[] = [
   { section: "dashboard",  icon: LayoutDashboard, label: "Dashboard"  },
   { section: "positions",  icon: Briefcase,       label: "Positions"  },
@@ -58,11 +58,9 @@ const NAV_SCREEN: NavItem[] = [
 
 // Product names come from the ONE names config (config/site.ts → PRODUCTS),
 // shared with the marketing site. Stage 2 Solve is live in the app (its
-// per-position setup lives on the position page); Stage 3 Interview is announced.
+// per-position setup lives on the position page), and so is Stage 3 Interview.
 const NAV_SOLVE: NavItem = { section: "solve", icon: ClipboardList, label: PRODUCTS.takeHome.name };
-const NAV_COMING_SOON: { key: string; icon: React.ElementType; label: string; tagline: string }[] = [
-  { key: "interview", icon: UserRound,     label: PRODUCTS.liveInterview.name, tagline: PRODUCTS.liveInterview.tagline },
-];
+const NAV_LIVE: NavItem = { section: "live-interviews", icon: UserRound, label: PRODUCTS.liveInterview.name };
 
 const NAV_LIBRARY: NavItem[] = [
   { section: "rubric-library", icon: ListChecks, label: "Rubric library" },
@@ -275,22 +273,8 @@ export default function Sidebar() {
           )}
           {/* Solve — async take-home (Stage 2) */}
           {navLink(NAV_SOLVE)}
-          {/* Announced products — not clickable yet */}
-          {NAV_COMING_SOON.map(({ key, icon: Icon, label: text, tagline }) => (
-            <div key={key} className="sidebar-link" role="link" aria-disabled="true" title={`${text} — ${tagline}. Coming soon.`}
-              style={{ justifyContent: sidebarCollapsed ? "center" : "flex-start", padding: sidebarCollapsed ? "9px" : "7px 12px", minHeight: 34, cursor: "default", opacity: 0.7 }}>
-              <Icon size={16} style={{ flexShrink: 0 }} strokeWidth={1.75} />
-              <AnimatePresence>
-                {!sidebarCollapsed && (
-                  <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12, delay: 0.04 }}
-                    style={{ display: "flex", flexDirection: "column", minWidth: 0, fontFamily: "var(--font-sans)", lineHeight: 1.25 }}>
-                    <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{text}</span>
-                    <span style={{ fontSize: 11, fontWeight: 500, color: "var(--lv-text-muted)" }}>Coming soon</span>
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </div>
-          ))}
+          {/* Interview — human-led, AI-assisted (Stage 3) */}
+          {navLink(NAV_LIVE)}
         </div>
 
         {/* ── Library (shared content) ── */}

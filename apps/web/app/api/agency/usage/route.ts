@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic'
 
 // The ONLY ledger rows customers may see. The same table also holds internal
 // cost events (kind 'cost') — select billing kinds explicitly, never "all".
-const LEDGER_LABEL: Record<string, string> = { solve_invite: 'Solve invites sent', solve_submission: 'Solve submissions', solve_defense: 'Solve defend interviews', solve_exec: 'Code runs (Solve)', solve_ai: 'AI assistant prompts (Solve)' }
+const LEDGER_LABEL: Record<string, string> = { solve_invite: 'Solve invites sent', solve_submission: 'Solve submissions', solve_defense: 'Solve defend interviews', solve_exec: 'Code runs (Solve)', solve_ai: 'AI assistant prompts (Solve)', interview_completed: 'Human-led interviews completed' }
 
 const PERIODS = { month: 'This month', '30d': 'Last 30 days', '90d': 'Last 90 days' } as const
 type Period = keyof typeof PERIODS

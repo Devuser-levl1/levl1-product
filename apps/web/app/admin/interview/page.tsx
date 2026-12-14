@@ -12,7 +12,7 @@ export default function AdminInterviewStage() {
       <Card pad>
         <div style={{ fontSize: 14, color: 'var(--lv-text-body)', lineHeight: 1.6, maxWidth: 620 }}>
           {p.status === 'soon'
-            ? <><strong style={{ color: 'var(--lv-text)' }}>Not live yet.</strong> {p.name} is the third stage of the funnel, after {PRODUCTS.screen.name} and {PRODUCTS.takeHome.name}. When it launches, its sessions, outcomes and conversion from {PRODUCTS.takeHome.name} will appear here and in the overview funnel.</>
+            ? <><strong style={{ color: 'var(--lv-text)' }}>Available in the app, not announced on the site yet.</strong> Agencies can schedule {p.name} from a position&apos;s Funnel tab. Its running cost is under Costs &amp; margins. A dedicated admin view hasn&apos;t been built.</>
             : <>{p.name} is live. Its admin view hasn&apos;t been built yet.</>}
         </div>
       </Card>

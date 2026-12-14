@@ -93,6 +93,9 @@ export async function reportAutomationTick() {
   out.sweep = await runReportSweep({ limit: 3 }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
   out.stages = await reconcileStages().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
   out.alerts = await alertMissingReports().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
+  // Stage 3 (human-led interviews) + funnel score gates share this loop. Loaded on demand.
+  out.live = await import('@/lib/screen/live/lifecycle').then((m) => m.runLiveSweep()).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
+  out.funnel = await import('@/lib/screen/funnel/server').then((m) => m.runFunnelGates()).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }))
   return out
 }
 

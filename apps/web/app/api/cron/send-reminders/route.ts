@@ -5,6 +5,7 @@ import { sendWhatsAppReminder } from '@/lib/whatsappService'
 import { appUrl } from '@/lib/screen/app-url'
 import { withKey } from '@/lib/screen/recovery/server'
 import { withCost } from '@/lib/costs/meter'
+import { sendLiveReminder } from '@/lib/screen/live/manage'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,6 +44,13 @@ async function run(req: NextRequest) {
 
     for (const email of due) {
       try {
+        // Human-led interviews (Stage 3) resolve their own link + current time when sent.
+        if (email.type.startsWith('live_')) {
+          await sendLiveReminder(email)
+          await prisma.scheduledEmail.update({ where: { id: email.id }, data: { status: 'sent', sentAt: new Date() } })
+          sent++
+          continue
+        }
         const meta = (email.metadata as { joinUrl?: string; dateStr?: string } | null) ?? {}
         const label = email.type === '15min_reminder' ? '15 minutes' : '24 hours'
 

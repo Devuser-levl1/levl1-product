@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type NavSection = 'dashboard' | 'positions' | 'clients' | 'candidates' | 'interviews' | 'control-room' | 'solve' | 'reports' | 'analytics' | 'task-bank' | 'rubric-library' | 'settings'
+export type NavSection = 'dashboard' | 'positions' | 'clients' | 'candidates' | 'interviews' | 'control-room' | 'solve' | 'live-interviews' | 'reports' | 'analytics' | 'task-bank' | 'rubric-library' | 'settings'
 
 export interface Position {
   id: string

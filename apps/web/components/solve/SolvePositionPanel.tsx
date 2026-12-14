@@ -141,7 +141,7 @@ export function SolvePositionPanel({ positionId }: { positionId: string }) {
           <span key={p.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             {i > 0 && <ChevronRight size={14} aria-hidden="true" color="var(--lv-text-muted)" />}
             <span style={{ fontWeight: p === PRODUCTS.takeHome ? 600 : 400, color: p === PRODUCTS.takeHome ? 'var(--lv-text)' : 'var(--lv-text-muted)' }}>
-              Stage {p.stage} · {p.name}{p.status === 'soon' && p !== PRODUCTS.takeHome ? ' (coming soon)' : ''}
+              Stage {p.stage} · {p.name}
             </span>
           </span>
         ))}

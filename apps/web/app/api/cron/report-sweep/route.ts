@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { runReportSweep } from '@/lib/screen/report/sweep'
 import { runRetentionPurge } from '@/lib/screen/privacy/retention'
 import { runSolveSweep } from '@/lib/screen/solve/sweep'
+import { runLiveSweep } from '@/lib/screen/live/lifecycle'
+import { runFunnelGates } from '@/lib/screen/funnel/server'
 import { reconcileStages, alertMissingReports } from '@/lib/screen/report/lifecycle'
 
 export const dynamic = 'force-dynamic'
@@ -37,7 +39,10 @@ async function run(req: NextRequest) {
       console.error('[cron/report-sweep] solve sweep failed:', e instanceof Error ? e.message : e)
       return null
     })
-    return NextResponse.json({ ok: true, ...result, stages, alerts, retention, solve })
+    // Interview (Stage 3): abandoned rooms, writeup drafts, retention + funnel score gates.
+    const live = await runLiveSweep().catch((e) => { console.error('[cron/report-sweep] live sweep failed:', e instanceof Error ? e.message : e); return null })
+    const funnel = await runFunnelGates(100).catch((e) => { console.error('[cron/report-sweep] funnel gates failed:', e instanceof Error ? e.message : e); return null })
+    return NextResponse.json({ ok: true, ...result, stages, alerts, retention, solve, live, funnel })
   } catch (err) {
     console.error('[cron/report-sweep]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'sweep_failed' }, { status: 500 })

@@ -164,9 +164,9 @@ export async function economics(from: string, to: string) {
   const groups = perMonth.flat()
   const cost = (g: Group): Pair => ({ est: g.est ?? 0, act: (g.est ?? 0) * (factors.get(`${g.month}|${g.provider}`) ?? 1) })
   const driverOf = (g: Group): Driver => (isMetric(g.metric) ? METRICS[g.metric].driver : 'other')
-  const buckets = { direct: pair(), incomplete: pair(), setup: pair(), internal: pair(), solve: pair(), other: pair() }
+  const buckets = { direct: pair(), incomplete: pair(), setup: pair(), internal: pair(), solve: pair(), interview: pair(), other: pair() }
   const bucketOf = (g: Group): keyof typeof buckets =>
-    g.stage === 'other' ? 'other' : g.isDemo ? 'internal' : g.stage === 'solve' ? 'solve' : g.stage === 'screen' ? (g.subjectId && doneIds.has(g.subjectId) ? 'direct' : 'incomplete') : 'setup'
+    g.stage === 'other' ? 'other' : g.isDemo ? 'internal' : g.stage === 'solve' ? 'solve' : g.stage === 'interview' ? 'interview' : g.stage === 'screen' ? (g.subjectId && doneIds.has(g.subjectId) ? 'direct' : 'incomplete') : 'setup'
   const drivers = new Map<Driver, Pair>(DRIVERS.map((d) => [d, pair()]))
   const byModel = new Map<string, Pair & { provider: string; model: string }>()
   const byPurpose = new Map<string, Pair & { events: number }>()

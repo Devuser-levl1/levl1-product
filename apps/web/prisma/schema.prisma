@@ -333,6 +333,11 @@ model Position {
   approvalTokens ApprovalToken[]
   solveAssignment  SolveAssignment?
   solveSubmissions SolveSubmission[]
+  liveInterviews   LiveInterview[]
+  // Hiring funnel for this role: which stages (screen | solve | interview), in
+  // order, and the gate out of each. Shape: lib/screen/funnel/config.ts.
+  // null = never configured (stages are inferred from what the role uses).
+  funnel           Json?
 }
 
 model ApprovalToken {
@@ -391,6 +396,8 @@ model Candidate {
   interview       Interview?
   report          Report?
   solveSubmission SolveSubmission?
+  liveInterviews  LiveInterview[]
+  funnelProgress  CandidateFunnel?
 }
 
 model Interview {
@@ -674,7 +681,7 @@ model StageUsageEvent {
   // ── Cost events (kind = 'cost') — INTERNAL ONLY (lib/admin/economics).
   // One row per metered quantity on a provider call; null on billing rows.
   // Customer-facing readers must select billing kinds explicitly, never these.
-  // For cost rows stage is screen | solve | setup | other, refId is a unique id.
+  // For cost rows stage is screen | solve | interview | setup | other, refId is a unique id.
   costMetric String? // tts_chars | stt_live_seconds | stt_batch_seconds | llm_input_tokens | … (lib/costs/metrics.ts)
   provider   String? // anthropic | elevenlabs | judge0 | twilio
   model      String?
@@ -682,13 +689,266 @@ model StageUsageEvent {
   costUsd    Float?  // snapshot at the rate in force when recorded (null = no rate set then)
   quality    String? // measured | client_reported | lower_bound
   purpose    String? // which call: evaluate | report | interviewer_voice | …
-  subjectId  String? // Interview id (screen) or SolveSubmission id (solve)
+  subjectId  String? // Interview id (screen), SolveSubmission id (solve) or LiveInterview id (interview)
   positionId String?
   clientId   String? // Position.clientId at the time (agency sub-org)
 
   @@unique([kind, refId])
   @@index([agencyId, stage, createdAt])
   @@index([kind, createdAt])
+}
+
+// ── Interview (Stage 3) — human-led live interview, AI copilot ─────────────
+// Screen-scoped (NOT Hire). A person interviews the candidate in our own WebRTC
+// room; the AI assists the interviewer only. `Interview` above is the Stage 1
+// AI-led Screen session, so this stage is `LiveInterview`. Logic: lib/screen/live.
+// Reuses: integrity engine + event vocabulary, tiered rubrics, candidate facts,
+// fair-scoring rules, confidence, encryption + retention, cost metering.
+
+model LiveInterview {
+  id              String    @id @default(cuid())
+  agencyId        String
+  positionId      String
+  position        Position  @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  candidateId     String
+  candidate       Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  isDemo          Boolean   @default(false)
+  round           Int       @default(1)
+  // scheduled | live | completed | cancelled | no_show
+  status          String    @default("scheduled")
+  endReason       String?   // ended | abandoned | consent_withdrawn
+  scheduledAt     DateTime
+  durationMinutes Int       @default(45)
+  startedAt       DateTime?
+  endedAt         DateTime?
+  createdBy       String?
+  rescheduleCount Int       @default(0)
+  changeRequest   Json?     // candidate asked for another time: { at, note, count }
+  auditLog        Json?     // append-only [{ at, action, actor, detail? }]
+  // Competencies snapshot (SelectedRubric[]) taken when scheduled, so every
+  // interviewer of this round is measured against the same rubric.
+  rubric          Json
+  brief           Json?     // encrypted LiveBrief (résumé-based questions)
+  briefStatus     String?   // generating | ready | failed
+  // Candidate consent + check-in
+  consentGiven         Boolean   @default(false)
+  consentAt            DateTime?
+  consentNoticeVersion String?
+  consentLog           Json?
+  consentWithdrawnAt   DateTime?
+  checkinPhoto         String?   @db.Text // encrypted JPEG data URL
+  checkinName          String?
+  checkinAt            DateTime?
+  // Identity continuity — a PERSON compares; never automated matching.
+  identityVerdict      String?   // confirmed | unsure | different
+  identityBy           String?
+  identityAt           DateTime?
+  // Shared surfaces (candidate writes, interviewers watch)
+  surface         String    @default("none") // none | code | board
+  surfaceRev      Int       @default(0)
+  language        String    @default("python")
+  code            String?   @db.Text // encrypted
+  board           String?   @db.Text // encrypted PNG data URL
+  prompt          String?   @db.Text // the task the interviewer shared (shown to the candidate)
+  lastRun         Json?     // encrypted latest run output, so everyone sees the same result
+  execCount       Int       @default(0)
+  pushRev         Int       @default(0) // bumped only when an interviewer changes the candidate's surface
+  // Copilot state
+  facts           Json?     // CandidateFacts — carried from Screen, grows live
+  coverage        Json?     // { [rubricId]: { depth, refs[], manual? } }
+  copilotSeq      Int       @default(0) // last utterance seq the copilot has looked at (claim)
+  copilotAt       DateTime?
+  panelRev        Int       @default(0) // bumped whenever the interviewer panel changes
+  // AI draft of the writeup (never the decision)
+  draft           Json?     // encrypted LiveDraft
+  draftStatus     String?   // generating | ready | failed
+  draftError      String?
+  draftAttempts   Int       @default(0)
+  draftUpdatedAt  DateTime?
+  mediaPurgedAt      DateTime?
+  transcriptPurgedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  participants LiveInterviewParticipant[]
+  signals      LiveInterviewSignal[]
+  utterances   LiveInterviewUtterance[]
+  suggestions  LiveInterviewSuggestion[]
+  notes        LiveInterviewNote[]
+  integrity    LiveInterviewIntegrityEvent[]
+  recordings   LiveInterviewRecording[]
+  scorecards   LiveInterviewScorecard[]
+
+  @@index([agencyId, status])
+  @@index([positionId])
+  @@index([candidateId])
+}
+
+// Everyone in the room. Each person has their own link; only its hash is used to
+// look it up (tokenEnc is encrypted, kept so reminders can repeat the link).
+model LiveInterviewParticipant {
+  id              String        @id @default(cuid())
+  liveInterviewId String
+  liveInterview   LiveInterview @relation(fields: [liveInterviewId], references: [id], onDelete: Cascade)
+  role            String        // candidate | interviewer
+  isLead          Boolean       @default(false)
+  name            String
+  email           String
+  tokenHash       String        @unique
+  tokenEnc        String        @db.Text
+  // Presence: one browser session at a time; a newer one takes over.
+  sessionId       String?
+  lastSeenAt      DateTime?
+  joinedAt        DateTime?
+  admittedAt      DateTime?
+  connection      Json?         // { state, relay, at } last reported by the browser
+  createdAt       DateTime      @default(now())
+
+  scorecard LiveInterviewScorecard?
+
+  @@index([liveInterviewId])
+}
+
+// WebRTC signalling mailbox (offers, answers, ICE). Short-lived: swept within minutes.
+model LiveInterviewSignal {
+  id              Int           @id @default(autoincrement())
+  liveInterviewId String
+  liveInterview   LiveInterview @relation(fields: [liveInterviewId], references: [id], onDelete: Cascade)
+  toSession       String
+  fromSession     String
+  payload         Json
+  createdAt       DateTime      @default(now())
+
+  @@index([toSession, id])
+  @@index([liveInterviewId, createdAt])
+}
+
+model LiveInterviewUtterance {
+  seq             Int           @id @default(autoincrement())
+  liveInterviewId String
+  liveInterview   LiveInterview @relation(fields: [liveInterviewId], references: [id], onDelete: Cascade)
+  participantId   String
+  clientId        String        // makes retries idempotent
+  speaker         String        // candidate | interviewer
+  name            String
+  text            String        @db.Text // encrypted
+  words           Int           @default(0)
+  startedAt       DateTime
+  endedAt         DateTime
+
+  @@unique([liveInterviewId, clientId])
+  @@index([liveInterviewId, seq])
+}
+
+model LiveInterviewSuggestion {
+  id              String        @id @default(cuid())
+  liveInterviewId String
+  liveInterview   LiveInterview @relation(fields: [liveInterviewId], references: [id], onDelete: Cascade)
+  kind            String        // followup | requested
+  text            String        @db.Text // encrypted
+  why             String?       @db.Text // encrypted
+  rubricId        String?
+  refSeq          Int?          // the candidate utterance it follows from
+  status          String        @default("new") // new | used | dismissed
+  createdAt       DateTime      @default(now())
+
+  @@index([liveInterviewId])
+}
+
+model LiveInterviewNote {
+  id              String        @id @default(cuid())
+  liveInterviewId String
+  liveInterview   LiveInterview @relation(fields: [liveInterviewId], references: [id], onDelete: Cascade)
+  author          String        // 'copilot' or the interviewer's participant id
+  authorName      String
+  rubricId        String?
+  text            String        @db.Text // encrypted
+  refSeq          Int?
+  edited          Boolean       @default(false)
+  deletedAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([liveInterviewId])
+}
+
+// Same vocabulary and summary engine as InterviewIntegrityEvent (lib/screen/integrity).
+// Shown to people for review. Never scores, never rejects.
+model LiveInterviewIntegrityEvent {
+  id              String        @id @default(cuid())
+  liveInterviewId String
+  liveInterview   LiveInterview @relation(fields: [liveInterviewId], references: [id], onDelete: Cascade)
+  type            String
+  occurredAt      DateTime      @default(now())
+  durationMs      Int?
+  confidence      Float         @default(1)
+  detail          String?
+  meta            Json?
+  reviewedBy      String?       // an interviewer marked it seen
+  createdAt       DateTime      @default(now())
+
+  @@index([liveInterviewId])
+}
+
+// Consented audio, one row per short segment per speaker, so a crash never
+// loses the interview. Encrypted; expires like Screen recordings.
+model LiveInterviewRecording {
+  id              String        @id @default(cuid())
+  liveInterviewId String
+  liveInterview   LiveInterview @relation(fields: [liveInterviewId], references: [id], onDelete: Cascade)
+  participantId   String
+  speaker         String
+  clientId        String
+  mimeType        String
+  sizeBytes       Int
+  data            Bytes
+  startedAt       DateTime
+  durationMs      Int
+  expiresAt       DateTime
+  createdAt       DateTime      @default(now())
+
+  @@unique([liveInterviewId, clientId])
+  @@index([expiresAt])
+}
+
+// One per interviewer, written independently. The person's judgment is the record.
+model LiveInterviewScorecard {
+  id              String        @id @default(cuid())
+  liveInterviewId String
+  liveInterview   LiveInterview @relation(fields: [liveInterviewId], references: [id], onDelete: Cascade)
+  participantId   String        @unique
+  participant     LiveInterviewParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  interviewerEmail String       // denormalised for calibration across interviews
+  interviewerName  String
+  status          String        @default("draft") // draft | submitted
+  ratings         Json          // [{ rubricId, score 0-10 | null, note(encrypted), refs[] }]
+  recommendation  String?       // strong_yes | yes | maybe | no
+  summary         String?       @db.Text // encrypted
+  overallScore    Int?          // 0-100, derived from the person's ratings
+  submittedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([interviewerEmail])
+  @@index([liveInterviewId])
+}
+
+// Where a candidate is in their role's funnel. Moves are made by people, or by
+// a score gate a person configured; nobody is ever rejected automatically.
+model CandidateFunnel {
+  id          String    @id @default(cuid())
+  candidateId String    @unique
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  positionId  String
+  agencyId    String
+  stage       String    // screen | solve | interview | done
+  status      String    @default("active") // active | stopped
+  history     Json      // append-only [{ at, from, to, by, how, note? }]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([positionId])
+  @@index([agencyId])
 }
 
 // ── Internal cost & margin portal (admin console owners only) ──────────────

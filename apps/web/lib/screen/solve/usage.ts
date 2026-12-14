@@ -1,13 +1,13 @@
 import { prisma } from '@/lib/prisma'
 
 // ── Stage usage metering (Screen-scoped, server-only) ──────────────────────
-// Every billable Solve action is logged once, tagged stage = 'solve', so
+// Every billable Solve / Interview action is logged once, tagged with its stage, so
 // billing can price stages separately (pay-per-use / per-stage licence).
 // Idempotent per (kind, refId) — retries never double-count. Never throws:
 // metering must not break the candidate's flow.
 
 export type Stage = 'screen' | 'solve' | 'interview'
-export type SolveUsageKind = 'solve_invite' | 'solve_submission' | 'solve_defense' | 'solve_exec' | 'solve_ai'
+export type SolveUsageKind = 'solve_invite' | 'solve_submission' | 'solve_defense' | 'solve_exec' | 'solve_ai' | 'interview_completed'
 
 export async function recordStageUsage(o: { agencyId: string; stage: Stage; kind: SolveUsageKind; refId: string; units?: number; isDemo?: boolean }) {
   try {
