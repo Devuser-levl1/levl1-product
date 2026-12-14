@@ -11,6 +11,7 @@ import type { PeerView } from '@/lib/screen/live/peer'
 import { Video } from './devices'
 import { SharedSurface } from './SharedSurface'
 import { CopilotPanel } from './CopilotPanel'
+import { SecurityCode } from './SecurityCode'
 import { AdmitCard } from './AdmitCard'
 import type { InterviewerData } from './LivePage'
 import { PRODUCTS } from '@/config/site'
@@ -84,6 +85,7 @@ function RoomView({ room, token, view, local, onLeave }: { room: RoomClient; tok
         <div style={{ minWidth: 0, flex: 1, fontSize: 14, fontWeight: 600, color: 'var(--lv-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {isI ? iv!.candidate.name : view.positionTitle}<span style={{ fontWeight: 400, color: 'var(--lv-text-muted)' }}> · {isI ? view.positionTitle : view.company}</span>
         </div>
+        {inCall && <SecurityCode room={room} s={s} />}
         {inCall && <Recording ok={!isI || s.transcriptOk} />}
         {inCall && <Clock room={room} startedAt={s.startedAt} minutes={view.durationMinutes} warn={isI} />}
       </header>
@@ -113,6 +115,7 @@ const CSS = `
 .live-stage--work .live-tile { aspect-ratio: 16 / 10; }
 @media (max-width: 1080px) { .live-panel { width: 320px !important; } .live-stage--work .live-faces { flex-basis: 160px; } }
 @media (max-width: 820px) {
+  .live-code-label { display: none; }
   .live-room { height: auto !important; min-height: 100dvh; overflow: visible !important; }
   .live-body { flex-direction: column !important; }
   .live-panel { width: 100% !important; border-left: none !important; border-top: 1px solid var(--lv-border); height: 75vh; }

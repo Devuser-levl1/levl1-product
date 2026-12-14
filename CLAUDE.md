@@ -153,6 +153,10 @@ Code: lib/screen/live, components/live, app/live, app/api/live. Models: LiveInte
   never ends an interview; only End, consent withdrawal or the sweep does.
 - Scores are entered by people. The AI draft is never prefilled, panel scorecards
   stay hidden until you submit yours, earlier-stage scores are hidden from interviewers.
+- Security code (safety-code.ts): six digits derived from both browsers' keys with a
+  commitment, so a short code can't be brute-forced. Don't shorten the exchange. It covers
+  the live call only; never call the product "end-to-end encrypted" (audio and transcript
+  reach our server, ElevenLabs and Anthropic).
 - Identity: a person compares the Screen photo with the check-in photo. No face matching.
 - Candidate notice: lib/screen/live/notice.ts + components/live/LiveNotice.tsx. Keep both
   true to the code and bump LIVE_NOTICE_VERSION.

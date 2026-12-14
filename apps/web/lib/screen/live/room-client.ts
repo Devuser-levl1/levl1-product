@@ -28,6 +28,7 @@ export interface RoomState {
   utterances: UtteranceView[]
   interim: { who: string; text: string } | null
   assist: 'idle' | 'thinking' | 'trouble'
+  codes: Record<string, { code: string; ok: boolean }>   // what this person answered about each security code, by session
   nudges: { id: string; ids: string[]; type: string; label: string; detail: string | null; advice: string | null; at: string }[]
 }
 
@@ -69,7 +70,7 @@ export class RoomClient {
     this.state = {
       phase: 'joining', status: o.status, admitted: o.role === 'interviewer', startedAt: o.startedAt, peers: [], call: 'alone', online: true, relay: null,
       mic: !!o.local?.getAudioTracks().length, cam: !!o.local?.getVideoTracks().length, transcriptOk: true, candidate: null,
-      surface: o.surface, codeEpoch: 0, saved: 'saved', panel: o.panel ?? null, utterances: o.utterances ?? [], interim: null, assist: 'idle', nudges: [],
+      surface: o.surface, codeEpoch: 0, saved: 'saved', panel: o.panel ?? null, utterances: o.utterances ?? [], interim: null, assist: 'idle', codes: {}, nudges: [],
     }
     for (const e of o.panel?.integrity.events ?? []) this.seenNudges.add(e.id)   // don't replay old nudges after a reload
   }
@@ -89,7 +90,10 @@ export class RoomClient {
     try { r = await this.post('join') } catch { return 'We couldn\'t reach Levl1. Check your connection and try again.' }
     if (!r.ok) return String(r.data.error ?? 'We couldn\'t open the room.')
     if (this.dead) return null
-    this.mesh = new PeerMesh(this.sessionId, r.data.ice as RTCConfiguration, {
+    // One key for the whole visit, so a reconnect keeps the same security code.
+    const certificate = await RTCPeerConnection.generateCertificate({ name: 'ECDSA', namedCurve: 'P-256' } as EcKeyGenParams).catch(() => null)
+    if (this.dead) return null
+    this.mesh = new PeerMesh(this.sessionId, { ...(r.data.ice as RTCConfiguration), ...(certificate ? { certificates: [certificate] } : {}) }, {
       change: (peers) => this.set({ peers, call: this.mesh?.worst ?? 'alone' }),
       signal: () => this.soon(90),
       message: (from, m) => this.onMessage(from.role, from.name, m),
@@ -320,6 +324,14 @@ export class RoomClient {
     const n = this.state.nudges.find((x) => x.id === id), now = this.state.panel?.integrity.events.find((e) => e.id === id)
     this.set({ nudges: this.state.nudges.filter((x) => x.id !== id) })
     void this.act('integrity_seen', { ids: now?.ids ?? n?.ids ?? [id] })
+  }
+
+  /** The two people read their codes to each other; this records the answer for THIS code only. */
+  checkCode(sessionId: string, ok: boolean) {
+    const p = this.state.peers.find((x) => x.sessionId === sessionId)
+    if (!p?.code) return
+    this.set({ codes: { ...this.state.codes, [sessionId]: { code: p.code, ok } } })
+    if (this.o.role === 'interviewer') void this.post('security_code', { with: p.id, ok }).catch(() => {})
   }
 
   /* ── own devices ── */

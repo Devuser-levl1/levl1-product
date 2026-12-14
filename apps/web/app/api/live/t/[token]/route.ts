@@ -59,7 +59,7 @@ export async function GET(_req: NextRequest, { params }: { params: { token: stri
 const ANYONE: Record<string, (c: Ctx) => Promise<NextResponse>> = { join, sync, say, usage, leave }
 const CANDIDATE: Record<string, (c: Ctx) => Promise<NextResponse>> = { consent, checkin, work, run, request_change: requestChange, withdraw }
 const INTERVIEWER: Record<string, (c: Ctx) => Promise<NextResponse>> = {
-  admit, identity, surface: setSurface, run, assist: doAssist, suggest, brief, brief_used: briefUsed, suggestion, note, coverage, integrity_seen: integritySeen, end, reopen, scorecard, draft,
+  admit, identity, security_code: securityCode, surface: setSurface, run, assist: doAssist, suggest, brief, brief_used: briefUsed, suggestion, note, coverage, integrity_seen: integritySeen, end, reopen, scorecard, draft,
 }
 
 export async function POST(req: NextRequest, { params }: { params: { token: string } }) {
@@ -280,6 +280,15 @@ async function identity({ live, me, body }: Ctx) {
   await auditLive(live.id, 'identity_checked', me.email, { verdict: body.verdict })
   // "Different person" is serious: tell the hiring team now. It still rejects nobody.
   if (body.verdict === 'different') await prisma.notification.create({ data: { agencyId: live.agencyId, type: 'live_identity_concern', title: 'Identity concern in an interview', body: `${me.name} reported that the person interviewing as ${live.candidate.name} may not be the candidate who took the earlier stage. Review before deciding.`, link: `/live/review/${live.id}` } }).catch(() => {})
+  return ok()
+}
+
+async function securityCode({ live, me, body }: Ctx) {
+  const other = live.participants.find((p) => p.id === body.with)
+  if (!other || other.id === me.id || live.status === 'completed') return bad('Unknown person')
+  // The code itself never comes here: the point is that the server can't vouch for it.
+  await auditLive(live.id, body.ok === true ? 'security_code_matched' : 'security_code_mismatch', me.email, { with: other.name })
+  if (body.ok !== true) console.error(JSON.stringify({ evt: 'live_security_code_mismatch', id: live.id }))
   return ok()
 }
 

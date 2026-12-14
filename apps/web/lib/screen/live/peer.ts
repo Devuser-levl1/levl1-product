@@ -9,17 +9,19 @@
 //   5. nothing heard                  → sync keeps polling; presence says who's here
 // None of these end the interview: only End / withdraw does (server state).
 
+import { CodeExchange, fingerprints, type SasMessage } from './safety-code'
+
 export type PeerState = 'connecting' | 'connected' | 'reconnecting'
 export interface PeerInfo { sessionId: string; id: string; name: string; role: string; isLead?: boolean }
 export interface SignalOut { to: string; payload: Record<string, unknown> }
-export interface PeerView extends PeerInfo { state: PeerState; stream: MediaStream | null; relay: boolean }
+export interface PeerView extends PeerInfo { state: PeerState; stream: MediaStream | null; relay: boolean; code: string | null }
 export type RoomMessage = { t: string } & Record<string, unknown>
 
 interface Peer {
   info: PeerInfo; pc: RTCPeerConnection; chan: RTCDataChannel | null; stream: MediaStream
   polite: boolean; making: boolean; ignore: boolean; queued: RTCIceCandidateInit[]
   state: PeerState; since: number; timer: ReturnType<typeof setTimeout> | null
-  relay: boolean; relayBytes: number; parts: Map<string, string[]>; gen: number
+  relay: boolean; relayBytes: number; parts: Map<string, string[]>; gen: number; sas: CodeExchange | null
 }
 const CHUNK = 14_000          // safe data-channel message size across browsers
 const REBUILD_MS = 12_000
@@ -30,6 +32,8 @@ export class PeerMesh {
   private local: MediaStream | null = null
   private out: SignalOut[] = []
   private closed = false
+  // Security codes by person, tied to the exact keys: a reconnect with the same keys keeps its code.
+  private codes = new Map<string, { keys: string; code: string }>()
   private stats: ReturnType<typeof setInterval>
 
   constructor(private me: string, private ice: RTCConfiguration, private on: {
@@ -45,7 +49,7 @@ export class PeerMesh {
   takeSignals(): SignalOut[] { const s = this.out; this.out = []; return s }
   requeue(s: SignalOut[]) { this.out = [...s, ...this.out] }
   get hasSignals() { return this.out.length > 0 }
-  get views(): PeerView[] { return Array.from(this.peers.values()).map((p) => ({ ...p.info, state: p.state, stream: p.stream.getTracks().length ? p.stream : null, relay: p.relay })) }
+  get views(): PeerView[] { return Array.from(this.peers.values()).map((p) => ({ ...p.info, state: p.state, stream: p.stream.getTracks().length ? p.stream : null, relay: p.relay, code: this.codes.get(p.info.sessionId)?.code ?? null })) }
   get allConnected() { return this.peers.size > 0 && Array.from(this.peers.values()).every((p) => p.state === 'connected') }
   get worst(): PeerState | 'alone' { const v = Array.from(this.peers.values()).map((p) => p.state); return !v.length ? 'alone' : v.includes('reconnecting') ? 'reconnecting' : v.includes('connecting') ? 'connecting' : 'connected' }
   /** Bytes carried by a paid relay since the last call (internal metering). */
@@ -72,7 +76,7 @@ export class PeerMesh {
   /** gen = how many times this pair has started over; both sides must be on the same one. */
   private create(info: PeerInfo, gen: number): Peer {
     const pc = new RTCPeerConnection(this.ice)
-    const p: Peer = { info, pc, chan: null, stream: new MediaStream(), polite: this.me > info.sessionId, making: false, ignore: false, queued: [], state: 'connecting', since: Date.now(), timer: null, relay: false, relayBytes: 0, parts: new Map(), gen }
+    const p: Peer = { info, pc, chan: null, stream: new MediaStream(), polite: this.me > info.sessionId, making: false, ignore: false, queued: [], state: 'connecting', since: Date.now(), timer: null, relay: false, relayBytes: 0, parts: new Map(), gen, sas: null }
     this.peers.set(info.sessionId, p)
     pc.onnegotiationneeded = async () => {
       try { p.making = true; await pc.setLocalDescription(); this.send(p, { sdp: pc.localDescription!.toJSON() }) } catch (e) { console.warn('[live] negotiation', e) } finally { p.making = false }
@@ -82,7 +86,7 @@ export class PeerMesh {
     pc.onconnectionstatechange = () => this.onState(p)
     // Negotiated (same id both ends), so there is no "who opens it" to get wrong.
     p.chan = pc.createDataChannel('room', { negotiated: true, id: 1 })
-    p.chan.onopen = () => this.on.open(p.info)
+    p.chan.onopen = () => { this.startCode(p); this.on.open(p.info) }
     p.chan.onmessage = (e) => this.receive(p, String(e.data))
     this.attach(p)
     this.arm(p, REBUILD_MS + 8000)   // the first connection may take longer than a recovery
@@ -154,6 +158,20 @@ export class PeerMesh {
   }
   private emit() { if (!this.closed) this.on.change(this.views) }
 
+  /* ── security code (safety-code.ts) ── */
+  private startCode(p: Peer) {
+    const mine = fingerprints(p.pc.localDescription?.sdp), theirs = fingerprints(p.pc.remoteDescription?.sdp), keys = `${mine}#${theirs}`, id = p.info.sessionId
+    if (this.codes.get(id)?.keys !== keys) this.codes.delete(id)
+    p.sas = new CodeExchange({
+      initiator: this.me < id, mine, theirs,
+      send: (m) => { try { if (p.chan?.readyState === 'open') p.chan.send(`0${JSON.stringify({ t: 'sas', m })}`) } catch { /* the next connection starts again */ } },
+      done: (code) => { this.codes.set(id, { keys, code }); this.emit() },
+      reset: () => { if (this.codes.delete(id)) this.emit() },
+      failed: (why) => console.warn('[live] security code', why),
+    })
+    p.sas.start(this.codes.has(id))
+  }
+
   /* ── data channel: surfaces + live captions between browsers ── */
   broadcast(m: RoomMessage, to?: (p: PeerInfo) => boolean) {
     const s = JSON.stringify(m)
@@ -169,7 +187,11 @@ export class PeerMesh {
   }
   private receive(p: Peer, raw: string) {
     try {
-      if (raw[0] === '0') { this.on.message(p.info, JSON.parse(raw.slice(1))); return }
+      if (raw[0] === '0') {
+        const d = JSON.parse(raw.slice(1)) as RoomMessage
+        if (d.t === 'sas') p.sas?.receive(d.m as SasMessage); else this.on.message(p.info, d)
+        return
+      }
       const m = /^1([a-z0-9]+):(\d+):(\d+):/.exec(raw)
       if (!m) return
       const i = Number(m[2]), n = Number(m[3])

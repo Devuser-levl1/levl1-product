@@ -32,7 +32,7 @@ interface Data {
   purged: { media: string | null; transcript: string | null }
   audit: { at: string; action: string; actor: string; detail?: Record<string, unknown> }[]
 }
-const ACTION: Record<string, string> = { scheduled: 'Scheduled', rescheduled: 'Moved', cancelled: 'Cancelled', no_show: 'Marked as no-show', link_resent: 'New link sent', links_copied: 'Links viewed', change_requested: 'Asked for another time', started: 'Let the candidate in', identity_checked: 'Checked identity', surface: 'Changed the shared screen', ended: 'Ended the interview', reopened: 'Reopened the interview', scorecard_submitted: 'Submitted a scorecard', consent_withdrawn: 'Withdrew consent' }
+const ACTION: Record<string, string> = { scheduled: 'Scheduled', rescheduled: 'Moved', cancelled: 'Cancelled', no_show: 'Marked as no-show', link_resent: 'New link sent', links_copied: 'Links viewed', change_requested: 'Asked for another time', started: 'Let the candidate in', identity_checked: 'Checked identity', security_code_matched: 'Confirmed the security code', security_code_mismatch: 'Reported a security code mismatch', surface: 'Changed the shared screen', ended: 'Ended the interview', reopened: 'Reopened the interview', scorecard_submitted: 'Submitted a scorecard', consent_withdrawn: 'Withdrew consent' }
 const IDENTITY: Record<string, string> = { confirmed: 'Same person confirmed', unsure: 'The interviewer wasn\'t sure', different: 'The interviewer reported a different person' }
 
 export function LiveReview({ id }: { id: string }) {
