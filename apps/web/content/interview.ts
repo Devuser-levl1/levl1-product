@@ -1,212 +1,235 @@
-import { PRODUCTS, ROUTES, SOON_LABEL } from '@/config/site'
-import type { CTA, Heading, Item, TabItem } from './types'
+import { PRODUCTS, ROUTES, TALK_TO_US } from '@/config/site'
+import type { CTA, FAQItem, Heading, Item, SplitBlock, Step, TabItem } from './types'
 import type { FeatureGroup } from '@/components/marketing/sections/feature-groups'
 import type { Phase } from '@/components/marketing/sections/phases'
 
-// Interview — Stage 3 (human-led, AI-assisted technical interview). COMING SOON.
+// Interview — Stage 3 (human-led, AI-assisted technical interview). LIVE.
 // Copy rules for this page:
-//  - Future tense throughout: nothing here exists yet. Early-access framing.
+//  - Present tense, and only what exists (lib/screen/live, lib/screen/funnel).
+//    If a claim isn't built, it doesn't go here.
 //  - A human runs the interview; the AI assists. Never "AI replaces the interviewer".
-//  - Honest claims: "reduces bias", "standardizes", "flags for human review" —
-//    never "eliminates bias", "100% fair" or "cheat-proof".
+//  - Honest claims: "reduces bias", "flags for review" — never "eliminates bias",
+//    "100% fair", "cheat-proof", or automatic face matching.
 //  - No logos, testimonials or metrics. Mock values are illustrative UI.
 // Product names come from config/site.ts (PRODUCTS) — never hardcode them.
 
 const I = PRODUCTS.liveInterview.name
 const S = PRODUCTS.screen.name
 const SOLVE = PRODUCTS.takeHome.name
+const SET_UP: CTA = { label: 'Sign in to schedule one', href: ROUTES.signIn }
 
 export const interview = {
   meta: {
-    title: `${I} — AI copilot for human technical interviews (${SOON_LABEL.toLowerCase()}) — Levl1`,
-    description: `${I} will give your interviewers an AI copilot: a shared rubric, suggested follow-ups, coverage tracking, panel calibration, integrity checks and an evidence-based scorecard. In development — join early access.`,
+    title: `${I} — live technical interviews with an AI copilot — Levl1`,
+    description: `Your interviewer runs the technical interview in a browser video room. A private AI copilot prepares résumé questions, suggests follow-ups, takes notes and tracks rubric coverage, then helps write an evidence-based scorecard.`,
   },
 
   hero: {
-    badge: `Stage ${PRODUCTS.liveInterview.stage} · ${SOON_LABEL}`,
+    badge: `Stage ${PRODUCTS.liveInterview.stage} · Available now`,
+    badgeTone: 'live' as const,
     title: 'Make every interviewer as good as your best one.',
-    lead: `${I} will be the AI copilot for your human technical interviews. It will standardize every round, reduce bias, check integrity and make every panel decision defensible — while your interviewer stays in charge.`,
-    primary: { label: 'Get early access', href: '#early-access' } as CTA,
-    secondary: { label: 'Talk to us', href: ROUTES.demo } as CTA,
-    microcopy: `In development · early-access teams shape what we build · ${S} and ${SOLVE} are available today`,
+    lead: `Your engineer talks to the candidate. A private copilot hands them the next good question, takes the notes and shows what still needs covering. The interviewer runs the conversation and makes the call.`,
+    primary: TALK_TO_US as CTA,
+    secondary: SET_UP,
+    microcopy: 'In the browser, nothing to install · interviewers don’t need a Levl1 account',
   },
 
   problem: {
     heading: {
       eyebrow: 'The problem',
       title: 'The outcome depends on who interviewed, not just who applied.',
-      lead: 'Live technical interviews are where most hiring decisions are made — and where they are least consistent.',
+      lead: 'Live technical interviews are where most hiring decisions are made, and where they are least consistent.',
     } as Heading,
     items: [
-      { title: 'Inconsistent', body: 'Different interviewers ask different things and judge them differently, so two candidates for the same role are rarely measured the same way.' },
-      { title: 'Uncalibrated panels', body: 'Some interviewers score hard, some soft. Without a shared standard, a “4” from one person isn’t a “4” from another.' },
-      { title: 'Bias creeps in', body: 'Unstructured conversations amplify first impressions and similarity — and make fairness hard to show.' },
-      { title: 'Uneven interviewers', body: 'Junior interviewers miss follow-ups and leave gaps; your senior interviewers’ time is the scarcest in the loop.' },
-      { title: 'Hard to defend', body: '“We felt they were strong” doesn’t hold up in a debrief, with a hiring manager, or when a decision is challenged.' },
+      { title: 'Different questions', body: 'Two candidates for the same role get different interviews, so their results can’t be compared.' },
+      { title: 'Different bars', body: 'Some interviewers score hard and some soft. A “4” from one person isn’t a “4” from another.' },
+      { title: 'Missed ground', body: 'Time runs out before a must-have skill comes up, and nobody notices until the debrief.' },
+      { title: 'Thin notes', body: 'It’s hard to listen and write at once. The scorecard arrives two days later, from memory.' },
+      { title: 'Hard to defend', body: '“We felt they were strong” doesn’t hold up when a hiring manager asks why.' },
     ] as Item[],
   },
 
   how: {
     heading: {
-      eyebrow: 'How it will work',
-      title: 'Your interviewer leads. The copilot keeps it structured.',
-      lead: `A human runs a live technical interview in Levl1’s own video room — no Zoom or extra tools. The AI assists in real time and never takes over.`,
+      eyebrow: 'How it works',
+      title: 'Your interviewer leads. The copilot keeps up.',
+      lead: 'A live video interview in Levl1’s own room, with code and a whiteboard built in.',
     } as Heading,
     phases: [
       {
         label: 'Before',
-        title: 'A shared plan for the role',
+        title: 'Questions for this person, not any person',
         points: [
-          'The interviewer gets the JD, résumé and earlier-stage evidence in one place',
-          'A structured, rubric-based plan — the same standard every interviewer uses for this role',
-          'Must-have competencies marked, so everyone knows what has to be assessed',
+          'Questions written from the candidate’s résumé and the role: what to ask, why, and what a strong answer includes',
+          'What earlier stages left open, so you pick up where they stopped',
+          'Earlier scores stay hidden, so they don’t sway the interviewer',
+          'Calendar invites for everyone, and a warning if an interviewer is already booked',
         ],
       },
       {
         label: 'During',
-        title: 'A copilot alongside, not in charge',
+        title: 'One useful prompt at a time',
         points: [
-          'Suggested follow-ups grounded in what the candidate just said',
-          'Live structured notes, mapped to competencies as the interview runs',
-          'Coverage tracking — which required skills have and haven’t been assessed',
-          'Integrity checks running quietly in the background',
+          'A single follow-up that comes from what the candidate just said, to use or skip',
+          'Notes filed under each competency, with the moment they came from',
+          'A running view of which must-haves still have no evidence',
+          'A live transcript, shared code and a shared whiteboard',
         ],
       },
       {
         label: 'After',
-        title: 'A scorecard drafted from evidence',
+        title: 'A scorecard with reasons',
         points: [
-          'An auto-drafted scorecard the interviewer reviews and edits before submitting',
-          'Every score tied to what actually happened in the interview',
-          'Comparable with every other candidate for the role',
+          'Scores start empty. The interviewer enters each one with a reason',
+          'An AI reading of the transcript to compare against, never filled in for them',
+          'Every score can link to the moment in the conversation behind it',
         ],
       },
     ] as Phase[],
   },
 
+  copilot: {
+    eyebrow: 'The copilot',
+    title: 'It helps the interviewer. It never speaks to the candidate.',
+    lead: 'The panel is private to your interviewers. Nothing in it is sent to the candidate’s browser.',
+    bullets: [
+      'Ask it for a question on any competency or topic, mid-interview',
+      'One question at a time, tied to the résumé or the last answer',
+      'When a candidate admits a gap, it suggests a fair way to explore what they do know',
+      'Correct or delete any note it gets wrong',
+    ],
+    visual: 'ivResume',
+  } as SplitBlock,
+
   features: {
     heading: {
-      eyebrow: 'What it will do',
-      title: 'Everything a fair, consistent interview loop needs.',
-      lead: 'Five capabilities, built around one idea: every candidate for a role is judged on the same parameters, by interviewers who are held to the same standard.',
+      eyebrow: 'What’s in it',
+      title: 'Everything a fair, consistent interview needs.',
     } as Heading,
     groups: [
       {
-        id: 'calibration', icon: 'sliders', title: 'Panel calibration & consistency',
-        lead: 'The same competencies, the same standard, whoever is in the room.',
+        id: 'room', icon: 'video', title: 'A room built for technical interviews',
+        lead: 'Video, code and whiteboard in one browser tab.',
         items: [
-          { title: 'Shared rubric per role', body: 'Every interviewer assesses the same competencies against the same written standard.' },
-          { title: 'Coverage tracking', body: 'The must-have skills are actually assessed in every interview — not just the ones an interviewer enjoys asking about.' },
-          { title: 'Interviewer calibration', body: 'See who scores harder or softer than the rest of the panel, so it can be calibrated over time. Built for improvement, not blame.' },
-          { title: 'Standardized scorecards', body: 'All candidates for a role are scored on the same parameters, so results are comparable.' },
+          { title: 'Shared code and whiteboard', body: 'Watch the candidate write, run or draw as it happens. Bring back their earlier code and talk it through.' },
+          { title: 'Panels of up to four', body: 'Several interviewers can join one call. Each gets their own link and their own scorecard.' },
+          { title: 'Picks up after a dropped connection', body: 'The call reconnects by itself, and work is saved as it goes. Reopening the link returns you to the same interview.' },
+          { title: 'Rescheduling without the email chain', body: 'Candidates can ask for another time from their link. Moving it updates everyone’s calendar.' },
         ],
       },
       {
-        id: 'fairness', icon: 'scale', title: 'Bias reduction & fairness',
-        lead: 'Structure is the most reliable way to reduce bias in interviews. This makes structure the default.',
+        id: 'scorecards', icon: 'clipboard', title: 'Scorecards people can trust',
+        lead: 'The interviewer’s judgment, with the evidence attached.',
         items: [
-          { title: 'Structured, rubric-driven interviews', body: 'Research consistently finds structured interviews fairer and more predictive than unstructured conversations.' },
-          { title: 'Consistent criteria', body: 'The same questions-of-record and criteria across every candidate for a role.' },
-          { title: 'Fairness signals', body: 'Flags when an interviewer talked over the candidate, dominated the time or drifted from the plan.' },
-          { title: 'Evidence-based scoring', body: 'Scores grounded in what the candidate said and did — not gut feel or first impressions.' },
+          { title: 'One rubric per role', body: 'Every interviewer scores the same competencies on the same written scale, must-haves first.' },
+          { title: 'A reason for every score', body: 'A scorecard can’t be submitted with an unexplained number.' },
+          { title: 'Independent panels', body: 'Interviewers see each other’s scores only after submitting their own.' },
+          { title: 'Disagreement stays visible', body: 'If a panel splits, you see the split. It isn’t averaged into a verdict.' },
         ],
       },
       {
-        id: 'copilot', icon: 'sparkles', title: 'AI copilot for the interviewer',
-        lead: 'Sharper interviews without breaking the conversation.',
+        id: 'integrity', icon: 'shield', title: 'Integrity, with a person deciding',
+        lead: `The same integrity engine as ${S}, working live.`,
         items: [
-          { title: 'Suggested follow-ups', body: 'Real-time prompts grounded in the candidate’s own answers, for the interviewer to use or ignore.' },
-          { title: 'Live structured notes', body: 'Notes and an auto-summary tied to competencies, so the interviewer can focus on the person.' },
-          { title: 'Coverage nudges', body: '“You haven’t assessed concurrency yet” — before the time runs out, not after.' },
-          { title: 'Auto-drafted scorecard', body: 'A first draft with evidence attached; the interviewer reviews, edits and owns the final call.' },
+          { title: 'Prompts during the call', body: 'Signals such as another person in frame, a second voice, leaving the tab or a large paste appear with a suggestion of what to ask.' },
+          { title: 'The same person at every stage', body: `The interviewer sees the photo from ${S} beside the one taken at check-in, and confirms the match themselves.` },
+          { title: 'Separate from the score', body: 'Integrity signals never change a score and never reject anyone.' },
         ],
       },
       {
-        id: 'integrity', icon: 'shield', title: 'Integrity',
-        lead: `The same integrity engine as ${S} and ${SOLVE} — flags with evidence, decided by a person.`,
+        id: 'funnel', icon: 'route', title: 'A funnel for each role',
+        lead: `Use ${S}, ${SOLVE} and ${I} in the mix that suits the job.`,
         items: [
-          { title: 'Live integrity checks', body: 'Identity and suspicious-activity signals during the interview, consistent with the rest of Levl1.' },
-          { title: 'Identity continuity', body: `Checks that the person in this interview is the same candidate who took the ${S} stage.` },
-          { title: 'Flag with evidence', body: 'Every flag comes with the moment that triggered it, for human review.' },
-          { title: 'Never auto-fail', body: 'Nothing is rejected automatically. A person reviews and decides.' },
+          { title: 'Choose the stages', body: `${S} then ${I}, all three, or ${I} on its own. ${SOLVE} is always optional.` },
+          { title: 'Decide who moves on', body: 'Move candidates yourself, or set a score that moves them on. Below it, they wait for you; nobody is rejected automatically.' },
+          { title: 'One record throughout', body: 'Results from every stage sit together, with a history of who moved the candidate and why.' },
         ],
       },
       {
-        id: 'reporting', icon: 'chart', title: 'Reporting & decisions',
-        lead: 'A clear verdict, the reasoning behind it, and a fair comparison.',
+        id: 'insights', icon: 'chart', title: 'See how your interviews are run',
+        lead: 'Improve the process, not just the pipeline.',
         items: [
-          { title: 'Verdict-forward scorecard', body: 'A recommendation first, then the evidence for each competency.' },
-          { title: 'Candidate comparison', body: 'Everyone interviewed for a role, side by side on the same parameters.' },
-          { title: 'Views for each role', body: 'Interviewers see their own scorecards and private coaching; TA and HR see the comparison and panel calibration.' },
+          { title: 'What gets skipped', body: 'Which must-haves interviewers aren’t reaching, and how much of the talking they do.' },
+          { title: 'Who scores harder or softer', body: 'Interviewers compared on the same rubric, once there’s enough data to be fair. Visible to workspace admins.' },
+          { title: 'Panels to discuss', body: 'Large scoring gaps are listed so people can compare notes before deciding.' },
         ],
       },
     ] as FeatureGroup[],
   },
 
   audience: {
-    heading: {
-      eyebrow: 'Who it’s for',
-      title: 'Built for the people who own the hiring bar.',
-    } as Heading,
+    heading: { eyebrow: 'Who it’s for', title: 'Built for the people who own the hiring bar.' } as Heading,
     items: [
       {
-        id: 'ta', label: 'Talent Acquisition', shortLabel: 'TA teams', visual: 'ivCalibration',
-        title: 'Calibrated panels. Comparable results. Fairness you can show.',
-        body: 'Standardize interviews across interviewers and roles, calibrate your panels over time, and get results you can compare and defend — at scale.',
-        bodyShort: 'Standardize interviews across interviewers and roles, and calibrate panels over time.',
-        bullets: ['See which interviewers score harder or softer than the panel', 'Every candidate for a role judged on the same parameters', 'Evidence behind every decision when it’s questioned'],
+        id: 'interviewers', label: 'Interviewers', visual: 'ivCopilot',
+        title: 'Spend the hour on the candidate.',
+        body: 'Walk in with questions about this person’s actual work, listen properly, and leave with the notes already written.',
+        bodyShort: 'Walk in prepared, listen properly, leave with the notes written.',
+        bullets: ['Opens from a personal link, no account needed', 'A follow-up when an answer leaves something worth asking', 'The scorecard saves as you type'],
       },
       {
         id: 'hm', label: 'Hiring managers', shortLabel: 'Managers', visual: 'ivCompare',
-        title: 'Trust the signal from every interview.',
-        body: 'Every candidate is assessed against the rubric you approved, so a strong score means the same thing whoever ran the round.',
-        bodyShort: 'Every candidate is assessed against the rubric you approved.',
-        bullets: ['Side-by-side comparison on the same competencies', 'A recommendation with the reasoning attached', 'Coverage you can check — no untested must-haves'],
+        title: 'Read the reason, not just the number.',
+        body: 'Each score comes with the interviewer’s reason and, where they linked one, the moment in the transcript. Play that part of the conversation and judge for yourself.',
+        bodyShort: 'Each score comes with a reason you can check.',
+        bullets: ['Panel scores side by side for each competency', 'A clear warning when a must-have wasn’t met or wasn’t assessed', 'Audio playback alongside the transcript'],
       },
       {
-        id: 'interviewers', label: 'Interviewers', visual: 'ivCoaching',
-        title: 'A copilot that makes you sharper.',
-        body: 'Spend the interview on the candidate, not on notes. Get timely follow-ups, a drafted scorecard, and private feedback on how your interviews run.',
-        bodyShort: 'Spend the interview on the candidate, not on notes.',
-        bullets: ['Follow-ups grounded in the candidate’s answers', 'Notes and a scorecard drafted for you', 'Private coaching — only you see it'],
+        id: 'ta', label: 'Talent Acquisition', shortLabel: 'TA teams', visual: 'ivCalibration',
+        title: 'Bring interviewers to one standard.',
+        body: 'See where interviews are weak and which interviewers score away from the rest, so you can bring the panel together over time.',
+        bodyShort: 'See where interviews are weak and who scores differently.',
+        bullets: ['Rubric coverage across every interview', 'Scorecards that are late or missing', 'Agencies can look at one client at a time'],
       },
     ] as TabItem[],
   },
+
+  candidates: {
+    heading: { eyebrow: 'For candidates', title: 'Clear, fair and easy to join.', lead: 'Candidates know what to expect and what is captured before they agree to anything.' } as Heading,
+    items: [
+      { icon: 'scroll', title: 'Told up front', body: 'They see that an AI assists the interviewer, what is recorded, who processes it and when it’s deleted.' },
+      { icon: 'userCheck', title: 'A person, throughout', body: 'A human asks the questions and makes the decision. The AI never talks to them.' },
+      { icon: 'eye', title: 'Video isn’t recorded', body: 'Audio is recorded and transcribed. Video is live only.' },
+      { icon: 'trash', title: 'Free to stop', body: 'Withdrawing consent takes one button. The interview ends, and the recording and photo are deleted.' },
+    ] as Item[],
+    link: { label: 'Read about security', href: ROUTES.security } as CTA,
+  },
+
+  steps: [
+    { title: 'Open the role’s funnel', body: `Choose which stages the role uses. ${I} works after ${S} or on its own.` },
+    { title: 'Schedule the interview', body: 'Pick a time and add interviewers by email. Everyone gets a personal link and a calendar invite.' },
+    { title: 'Interview and decide', body: 'The copilot helps during the call. Scorecards, transcript and recording are waiting afterwards.' },
+  ] as Step[],
 
   funnel: {
     heading: {
       eyebrow: 'How it fits',
       title: 'Stage three of three.',
-      lead: `${I} will be the deeper, human stage after ${S} and ${SOLVE}. Evidence and identity carry across stages — one candidate, one continuous, consistent evaluation.`,
+      lead: `${I} is the deeper, human stage. It starts from what ${S} and ${SOLVE} already found, so nobody repeats the basics.`,
     } as Heading,
     details: {
       screen: 'AI technical screening with integrity checks and an evidence report.',
       takeHome: 'A real-world take-home, then a short interview defending it.',
-      liveInterview: 'Your interviewers, with an AI copilot, a shared rubric and a calibrated panel.',
+      liveInterview: 'Your interviewers, with an AI copilot and a shared rubric.',
     },
   },
 
-  trust: {
-    heading: { eyebrow: 'Trust & transparency', title: 'AI assists. People decide.' } as Heading,
-    items: [
-      { icon: 'userCheck', title: 'Human in the loop', body: 'The interviewer runs the interview and owns the scorecard. The AI suggests and flags; it never decides.' },
-      { icon: 'scroll', title: 'Candidate consent', body: 'Candidates are told an AI copilot is assisting and consent before the interview, including to recording.' },
-      { icon: 'lock', title: 'Encrypted and retained on a schedule', body: 'Recordings and transcripts will follow the same encryption and retention controls as the rest of Levl1.' },
-      { icon: 'scale', title: 'Honest about limits', body: 'It reduces bias and flags integrity concerns for review. No system removes bias entirely or catches everything.' },
-    ] as Item[],
-    link: { label: 'Read about security', href: ROUTES.security } as CTA,
+  faq: [
+    { q: 'Does the AI interview the candidate?', a: `No. In ${I}, a person asks every question. The AI works only for the interviewer, in a panel the candidate can’t see. If you want an AI-led first round, that’s ${S}.` },
+    { q: 'Do we need Zoom or Teams?', a: 'No. The interview runs in Levl1’s own room in the browser, which is how shared code, live integrity signals and the transcript work together. It doesn’t run inside Zoom or Teams today.' },
+    { q: 'Does the AI score candidates?', a: 'It offers its reading of the transcript as a second opinion. The interviewer’s own scores are the record, and they start blank.' },
+    { q: 'Does it remove bias?', a: 'No system can. A shared rubric, independent scorecards and reasons for every score reduce it, and make it easier to spot.' },
+    { q: `Can we use ${I} without ${S} or ${SOLVE}?`, a: `Yes. Each role can use any mix of the three. Photo comparison needs an earlier ${S} stage.` },
+    { q: 'Is there face recognition?', a: 'No. Your interviewer compares two photos and decides.' },
+  ] as FAQItem[],
+
+  cta: {
+    title: 'See it on one of your roles.',
+    lead: 'Bring a job description and an interviewer. We’ll set up the rubric and run one with you.',
+    primary: TALK_TO_US as CTA,
+    secondary: SET_UP,
   },
 
-  earlyAccess: {
-    heading: {
-      eyebrow: 'Early access',
-      title: `Help shape ${I}.`,
-      lead: 'Tell us how your interview loop works today. Early-access teams will see it first and steer what we build.',
-    } as Heading,
-    note: `${I} is in development. Nothing on this page is available yet — ${S} and ${SOLVE} are, today.`,
-    talk: { label: 'Prefer to talk it through? Talk to us', href: ROUTES.demo } as CTA,
-  },
-
-  /** Caption under the product previews — they show a product in development. */
-  previewNote: 'Illustrative preview of a product in development.',
+  /** Caption under the product preview. */
+  previewNote: 'Illustrative preview with made-up names.',
 }

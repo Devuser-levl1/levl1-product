@@ -87,7 +87,7 @@ export const security = {
     ['Anthropic', 'AI evaluation and scoring'],
     ['ElevenLabs', 'Interview voice and transcription'],
     ['Judge0 (via RapidAPI)', 'Runs candidate code in work samples'],
-    ['Twilio', 'WhatsApp messaging'],
+    ['Twilio', 'WhatsApp messaging, and relaying encrypted interview video when that is turned on'],
     ['Resend', 'Transactional email'],
     ['Cashfree', 'Payments and billing'],
     ['Render', 'Hosting and managed database'],
@@ -103,12 +103,12 @@ export const pricingPage = {
   heading: { eyebrow: 'Pricing', title: 'Plans that fit how you hire.', lead: `${PRODUCTS.screen.name} is available now. Tell us about your interview volume and we’ll put together a plan.` } as Heading,
   faq: [
     { q: 'Why don’t you publish prices?', a: 'Plans depend on interview volume and how you’ll use them. Talk to us and we’ll give you a clear quote.' },
-    { q: 'Do candidates know they’re being interviewed by AI?', a: 'Yes. Candidates are told the interview is AI-led by email and WhatsApp, and give separate, logged consent to the interview and to recording.' },
+    { q: 'Do candidates know they’re being interviewed by AI?', a: `Yes. In ${PRODUCTS.screen.name}, candidates are told the interview is AI-led by email and WhatsApp, and give separate, logged consent to the interview and to recording.` },
     { q: 'How long does an interview take?', a: `${INTERVIEW_LENGTH_LABEL}, including a short guided tour of the interface.` },
     { q: 'Does the AI make hiring decisions?', a: 'No. It recommends and flags; your team decides. Integrity flags always go to a person, and nothing is auto-rejected.' },
     { q: 'What happens to candidate data?', a: 'It’s used to run interviews and produce reports for your team. Recordings and transcripts are encrypted at rest and purged automatically after fixed periods. We don’t sell personal data.' },
     { q: 'Can we try it first?', a: 'Yes — take a live demo interview with no sign-up, then talk to us about trying it on your own roles.' },
-    { q: `Is ${PRODUCTS.takeHome.name} available? When will ${PRODUCTS.liveInterview.name} be?`, a: `${PRODUCTS.takeHome.name} is available now — turn it on per position in your ${PRODUCTS.screen.name} workspace. ${PRODUCTS.liveInterview.name} is in development; join early access on its page to hear first and help shape it.` },
+    { q: `Are ${PRODUCTS.takeHome.name} and ${PRODUCTS.liveInterview.name} available?`, a: `Yes. Both are in the same workspace as ${PRODUCTS.screen.name}. Choose which stages each role uses on its Funnel tab.` },
   ] as FAQItem[],
 }
 

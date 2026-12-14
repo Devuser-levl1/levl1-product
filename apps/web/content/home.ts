@@ -109,7 +109,7 @@ export const home = {
     ] as TabItem[],
   },
   funnel: {
-    heading: { eyebrow: 'One funnel', title: 'Three stages. Two are live.', lead: `${NAME} and ${PRODUCTS.takeHome.name} are live. ${PRODUCTS.liveInterview.name} is in development.` } as Heading,
+    heading: { eyebrow: 'One funnel', title: 'Three stages. Use the ones you need.', lead: `${NAME}, ${PRODUCTS.takeHome.name} and ${PRODUCTS.liveInterview.name} are all available now. Pick the mix for each role.` } as Heading,
     details: {
       screen: 'Live AI technical interviews with integrity checks and evidence reports.',
       takeHome: 'A real-world take-home, run against your tests and rubric, then defended in a short AI interview.',

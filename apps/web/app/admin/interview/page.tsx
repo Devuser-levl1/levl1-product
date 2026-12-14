@@ -11,9 +11,7 @@ export default function AdminInterviewStage() {
     <Shell title={p.name} subtitle={`Stage ${p.stage} · ${p.tagline}`}>
       <Card pad>
         <div style={{ fontSize: 14, color: 'var(--lv-text-body)', lineHeight: 1.6, maxWidth: 620 }}>
-          {p.status === 'soon'
-            ? <><strong style={{ color: 'var(--lv-text)' }}>Available in the app, not announced on the site yet.</strong> Agencies can schedule {p.name} from a position&apos;s Funnel tab. Its running cost is under Costs &amp; margins. A dedicated admin view hasn&apos;t been built.</>
-            : <>{p.name} is live. Its admin view hasn&apos;t been built yet.</>}
+          {p.name} is live. Agencies schedule it from a position&apos;s Funnel tab, and its running cost is under Costs &amp; margins. A dedicated admin view hasn&apos;t been built yet.
         </div>
       </Card>
     </Shell>
