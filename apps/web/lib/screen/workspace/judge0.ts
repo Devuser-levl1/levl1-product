@@ -1,4 +1,5 @@
 import type { WorkspaceLanguage } from './task'
+import { recordCost } from '@/lib/costs/meter'
 
 // ── Judge0 execution client (Screen-scoped, SERVER-ONLY) ───────────────────
 // Candidate code runs in Judge0's sandbox — NEVER on our servers.
@@ -81,6 +82,7 @@ export async function execute(opts: { language: WorkspaceLanguage; source: strin
       console.warn('[judge0] HTTP', res.status, detail)
       return { status: 'error', statusText: res.status === 429 ? 'Execution limit reached — try again in a moment' : 'Execution service unavailable', stdout: '', stderr: '', compileOutput: '', timeSec: null, memoryKb: null }
     }
+    recordCost('code_run', [{ provider: 'judge0', metric: 'code_runs', quantity: 1 }])
     const d = (await res.json()) as { stdout?: string; stderr?: string; compile_output?: string; status?: { id?: number; description?: string }; time?: string | null; memory?: number | null }
     const id = d.status?.id ?? 13
     // 3 Accepted · 4 Wrong Answer (n/a without expected_output) · 5 TLE · 6 Compilation Error · 7–12 runtime errors · 13/14 internal

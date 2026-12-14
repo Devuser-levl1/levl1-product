@@ -13,6 +13,7 @@
  */
 import { PRODUCTION_INTERVIEW_MINUTES } from '@/lib/screen/session/duration'
 import twilio from 'twilio'
+import { hasCostScope, recordCost } from '@/lib/costs/meter'
 
 type TwilioClient = ReturnType<typeof twilio>
 
@@ -38,11 +39,16 @@ export function formatPhone(phone: string): string {
   return `whatsapp:+${withCountry}`
 }
 
+// Invite / confirmation / reminder are Screen's. sendWhatsAppText is also used by
+// Hire, so without a cost scope it counts as 'other' (vendor total only).
+const meterMessage = (shared = false) => recordCost('whatsapp', [{ provider: 'twilio', metric: 'whatsapp_messages', quantity: 1 }], shared && !hasCostScope() ? { stage: 'other' } : undefined)
+
 async function send(to: string, body: string, kind: string) {
   const client = getClient()
   if (!client) return
   try {
     await client.messages.create({ from: FROM, to: formatPhone(to), body })
+    meterMessage()
     console.log(`[whatsapp] ${kind} sent to:`, to)
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error)
@@ -62,6 +68,7 @@ export async function sendWhatsAppText(to: string, body: string): Promise<{ ok: 
   if (!client) return { ok: false, error: 'WhatsApp (Twilio) is not configured.' }
   try {
     const res = await client.messages.create({ from: FROM, to: formatPhone(to), body })
+    meterMessage(true)
     return { ok: true, sid: res.sid }
   } catch (error: unknown) {
     return { ok: false, error: error instanceof Error ? error.message : 'WhatsApp send failed' }

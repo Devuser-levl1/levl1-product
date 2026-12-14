@@ -5,6 +5,7 @@ import { buildInviteEmail } from '@/lib/screen/recruiter/invite-email'
 import { generateAvailableSlots, formatSlotLabel } from '@/lib/slots'
 import { effectiveInterviewMinutes } from '@/lib/screen/session/duration'
 import type { Agency, Candidate, Position } from '@prisma/client'
+import { withCost } from '@/lib/costs/meter'
 
 // ── Candidate notifications for recovery flows (Screen-scoped) ─────────────
 // Same channels as the original invite: email (Resend, recruiter template) and
@@ -38,10 +39,12 @@ export async function sendResentInvite(c: Ctx & { inviteKey: string }): Promise<
   }
   if (c.candidate.phone) {
     try {
-      await sendWhatsAppInvite({
-        candidateName: c.candidate.name, candidatePhone: c.candidate.phone, positionTitle: c.position.title, company: c.position.company,
-        agencyName: c.agency.senderName ?? c.agency.name, availableSlots: await offerWhatsAppSlots(c), schedulingUrl: c.links.schedulingUrl,
-      })
+      const slots = await offerWhatsAppSlots(c)
+      const phone = c.candidate.phone
+      await withCost({ subjectId: c.interviewId }, () => sendWhatsAppInvite({
+        candidateName: c.candidate.name, candidatePhone: phone, positionTitle: c.position.title, company: c.position.company,
+        agencyName: c.agency.senderName ?? c.agency.name, availableSlots: slots, schedulingUrl: c.links.schedulingUrl,
+      }))
       out.whatsapp = 'sent'
     } catch (e) { out.whatsapp = 'failed'; console.error('[recovery] resend WhatsApp failed:', e instanceof Error ? e.message : e) }
   }
@@ -74,7 +77,7 @@ export async function sendRetakeInvite(c: Ctx): Promise<SendResult> {
     } catch (e) { out.email = 'failed'; console.error('[recovery] retake email failed:', e instanceof Error ? e.message : e) }
   }
   if (c.candidate.phone) {
-    const r = await sendWhatsAppText(c.candidate.phone, `Hi ${first}, your interview for *${c.position.title}* at *${c.position.company}* didn't finish, so ${agencyName} has set up a fresh attempt. Your earlier answers won't count against you. Open your new link to pick a time: ${c.links.schedulingUrl}\n\nEarlier links no longer work.`)
+    const r = await withCost({ subjectId: c.interviewId }, () => sendWhatsAppText(c.candidate.phone!, `Hi ${first}, your interview for *${c.position.title}* at *${c.position.company}* didn't finish, so ${agencyName} has set up a fresh attempt. Your earlier answers won't count against you. Open your new link to pick a time: ${c.links.schedulingUrl}\n\nEarlier links no longer work.`))
     out.whatsapp = r.ok ? 'sent' : r.error?.includes('not configured') ? 'skipped' : 'failed'
   }
   return out
@@ -84,6 +87,6 @@ export async function sendRetakeInvite(c: Ctx): Promise<SendResult> {
 export async function sendRescheduleWhatsApp(c: { phone: string | null; name: string; positionTitle: string; scheduledAt: Date; joinUrl: string }) {
   if (!c.phone) return
   const when = c.scheduledAt.toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
-  await sendWhatsAppText(c.phone, `Hi ${c.name.split(' ')[0] || 'there'}, your interview for *${c.positionTitle}* is now on *${when} IST*.\n\nJoin here when it's time: ${c.joinUrl}`)
+  await withCost({ stage: 'setup' }, () => sendWhatsAppText(c.phone!, `Hi ${c.name.split(' ')[0] || 'there'}, your interview for *${c.positionTitle}* is now on *${when} IST*.\n\nJoin here when it's time: ${c.joinUrl}`))
     .catch(() => {})
 }

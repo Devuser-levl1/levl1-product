@@ -25,10 +25,14 @@ export { MAX_FILE_SIZE, ACCEPTED_EXTENSIONS, FILE_ACCEPT_ATTR, isSupportedFile, 
 const MODEL = CLAUDE_MODEL
 
 // ── 1. Raw text extraction (pdf-parse + mammoth) ──────────────────────────
+/** Optional: told what an OCR call consumed (the only paid step here). Omit it and nothing changes. */
+export type OcrUsageListener = (call: Pick<Anthropic.Message, 'model' | 'usage'>) => void
+
 export async function extractTextFromFile(
   buffer: Buffer,
   mimeType: string,
   fileName: string,
+  onOcrUsage?: OcrUsageListener,
 ): Promise<string> {
   const name = fileName.toLowerCase()
 
@@ -53,7 +57,7 @@ export async function extractTextFromFile(
     const text = cleanText(result.text)
     if (text.length >= OCR_MIN_CHARS) return text
     console.warn('[file-parsing] PDF %s yielded %d chars from pdf-parse — image-based, falling back to Claude vision OCR', fileName, text.length)
-    const ocr = await visionExtractText(buffer, 'application/pdf')
+    const ocr = await visionExtractText(buffer, 'application/pdf', onOcrUsage)
     console.log('[file-parsing] vision OCR for %s produced %d chars', fileName, ocr.length)
     return ocr || text
   }
@@ -62,7 +66,7 @@ export async function extractTextFromFile(
   const imageMime = imageMediaType(name, mimeType)
   if (imageMime) {
     console.warn('[file-parsing] image file %s (%s) — using Claude vision OCR', fileName, imageMime)
-    const ocr = await visionExtractText(buffer, imageMime)
+    const ocr = await visionExtractText(buffer, imageMime, onOcrUsage)
     console.log('[file-parsing] vision OCR for image %s produced %d chars', fileName, ocr.length)
     return ocr
   }
@@ -96,6 +100,7 @@ function imageMediaType(name: string, mimeType: string): 'image/png' | 'image/jp
 async function visionExtractText(
   buffer: Buffer,
   mediaType: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif',
+  onOcrUsage?: OcrUsageListener,
 ): Promise<string> {
   const apiKey = process.env.ANTHROPIC_API_KEY
   if (!apiKey) {
@@ -129,6 +134,8 @@ async function visionExtractText(
         ],
       }],
     })
+    // A listener must never affect parsing.
+    try { onOcrUsage?.({ model: response.model, usage: response.usage }) } catch (e) { console.error('[file-parsing] OCR usage listener failed:', e instanceof Error ? e.message : e) }
     const raw = response.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('').trim()
     if (!raw || raw === 'NO_TEXT_FOUND') return ''
     return cleanText(raw)

@@ -7,6 +7,7 @@ import { generateWorkSampleTask } from '@/lib/screen/workspace/generate-task'
 import { sanitizeTask } from '@/lib/screen/workspace/task'
 import { bankTaskToWorkSample } from '@/lib/screen/taskbank/select'
 import { TASK_WITH_RUBRIC } from '@/lib/screen/taskbank/store'
+import { withCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   }
 
   if (body.source === 'generate') {
-    const r = await generateWorkSampleTask(pos)
+    const r = await withCost({ positionId: params.id }, () => generateWorkSampleTask(pos))
     if (!r.task) return NextResponse.json({ error: `Couldn't generate a task. ${r.note}.` }, { status: 502 })
     const task = await save(r.task)
     return NextResponse.json({ task, verified: r.verified, note: `${r.note}. Draft — review and approve before it is used live` })

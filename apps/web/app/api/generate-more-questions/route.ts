@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { SCREEN_UTILITY_MODEL } from '@/lib/screen/interview/model'
 import { recruiterAccess } from '@/lib/screen/recruiter/access'
+import { meterClaude } from '@/lib/costs/meter'
 
 const SECTION_DESC: Record<string, string> = {
   technical:  'Technical knowledge, concepts and skills questions',
@@ -79,6 +80,7 @@ export async function POST(req: NextRequest) {
           `}`,
       }],
     })
+    meterClaude(response, 'more_questions', { agencyId: access.session.agencyId })
 
     if (response.stop_reason === 'max_tokens') {
       console.error(JSON.stringify({ evt: 'generate_more_truncated', sectionType, count, output_tokens: response.usage.output_tokens }))

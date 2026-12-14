@@ -4,6 +4,7 @@ import { execute, judge0Configured } from '@/lib/screen/workspace/judge0'
 import { executionPlan, isWorkspaceLanguage, outputsMatch, type WorkspaceLanguage } from '@/lib/screen/workspace/task'
 import { sanitizeRubricInput, isRubricTier, type RubricContent, type RubricTier } from '@/lib/screen/rubrics/types'
 import { sanitizeRubric, sanitizeTaskInput, type Rubric, type TaskInput } from '@/lib/screen/taskbank/types'
+import { meterClaude } from '@/lib/costs/meter'
 
 // ── AI drafting of rubrics + tasks from a position (Screen-scoped, server-only) ─
 // OFFLINE generation, so it uses the deep tier (SCORING_MODEL, Opus) for
@@ -77,6 +78,7 @@ async function callJson(system: string, user: string, maxTokens: number): Promis
   const client = new Anthropic({ apiKey: key })
   // Opus 4.8: no temperature/top_p/top_k.
   const res = await client.messages.create({ model: SCORING_MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] })
+  meterClaude(res, 'calibration')
   if (res.stop_reason === 'max_tokens') throw new Error('The draft was cut off (max tokens) — try regenerating.')
   if (res.stop_reason === 'refusal') throw new Error('The model declined to generate this content.')
   const text = res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('')

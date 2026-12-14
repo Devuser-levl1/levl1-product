@@ -671,8 +671,78 @@ model StageUsageEvent {
   isDemo    Boolean  @default(false)
   createdAt DateTime @default(now())
 
+  // ── Cost events (kind = 'cost') — INTERNAL ONLY (lib/admin/economics).
+  // One row per metered quantity on a provider call; null on billing rows.
+  // Customer-facing readers must select billing kinds explicitly, never these.
+  // For cost rows stage is screen | solve | setup | other, refId is a unique id.
+  costMetric String? // tts_chars | stt_live_seconds | stt_batch_seconds | llm_input_tokens | … (lib/costs/metrics.ts)
+  provider   String? // anthropic | elevenlabs | judge0 | twilio
+  model      String?
+  quantity   Float?  // RAW quantity (tokens / characters / seconds / runs) — cost recomputes from this
+  costUsd    Float?  // snapshot at the rate in force when recorded (null = no rate set then)
+  quality    String? // measured | client_reported | lower_bound
+  purpose    String? // which call: evaluate | report | interviewer_voice | …
+  subjectId  String? // Interview id (screen) or SolveSubmission id (solve)
+  positionId String?
+  clientId   String? // Position.clientId at the time (agency sub-org)
+
   @@unique([kind, refId])
   @@index([agencyId, stage, createdAt])
+  @@index([kind, createdAt])
+}
+
+// ── Internal cost & margin portal (admin console owners only) ──────────────
+// Never read by any customer-facing route. All amounts are entered by hand.
+
+// Unit rates, effective-dated: the newest effectiveFrom <= the event time wins,
+// so past interviews keep the rate that applied then. Append-only.
+// provider 'fx' / metric 'usd_inr' holds the exchange rate.
+model CostRate {
+  id            String   @id @default(cuid())
+  provider      String
+  model         String   @default("")   // '' = any model
+  metric        String
+  priceUsd      Float    // price per `per` units
+  per           Float    @default(1)    // e.g. 1000000 tokens, 1000 characters, 60 seconds
+  effectiveFrom DateTime
+  reviewedAt    DateTime @default(now()) // last checked against the vendor
+  source        String   @default("manual") // manual | reconciled
+  note          String?
+  createdBy     String
+  createdAt     DateTime @default(now())
+
+  @@index([provider, model, metric, effectiveFrom])
+}
+
+model FixedCostItem {
+  id         String   @id @default(cuid())
+  name       String
+  amount     Float    // estimated monthly amount
+  currency   String   @default("USD") // USD | INR
+  startMonth String   // YYYY-MM (inclusive)
+  endMonth   String?  // YYYY-MM (inclusive); null = ongoing
+  note       String?
+  createdBy  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// What was actually charged for a month. ref = provider (variable) or a
+// FixedCostItem id (fixed).
+model VendorInvoice {
+  id             String   @id @default(cuid())
+  month          String   // YYYY-MM (UTC)
+  kind           String   // variable | fixed
+  ref            String
+  amount         Float
+  excludedAmount Float    @default(0) // part of the bill this ledger doesn't meter (e.g. Levl1 Hire)
+  currency       String   @default("USD")
+  note           String?
+  enteredBy      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([month, kind, ref])
 }
 
 model InterviewWorkSample {

@@ -8,6 +8,7 @@ import { bankTaskToWorkSample } from '@/lib/screen/taskbank/select'
 import { TASK_WITH_RUBRIC } from '@/lib/screen/taskbank/store'
 import { candidatesForPosition } from '@/lib/screen/taskbank/position-select'
 import { DEFAULT_SOLVE_CONFIG } from '@/lib/screen/solve/config'
+import { withCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     // fall through to a generated draft
   }
 
-  const r = await generateWorkSampleTask(pos)
+  const r = await withCost({ positionId: params.id }, () => generateWorkSampleTask(pos))
   if (!r.task) return NextResponse.json({ error: `Couldn't generate a task. ${r.note}.` }, { status: 502 })
   const task = await save(r.task)
   return NextResponse.json({ task, verified: r.verified, note: `${r.note}. Draft — review and approve before sending it` })

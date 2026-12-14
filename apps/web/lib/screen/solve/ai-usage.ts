@@ -102,6 +102,7 @@ function outermostJson(text: string): Record<string, unknown> | null {
 }
 
 import { FLUENCY_DIMENSIONS, type FluencyDimension, type FluencyRating } from './ai-fluency-labels'
+import { meterClaude } from '@/lib/costs/meter'
 export { FLUENCY_DIMENSIONS, FLUENCY_LABEL, type FluencyDimension, type FluencyRating } from './ai-fluency-labels'
 
 export interface AiFluency {
@@ -155,6 +156,7 @@ export async function scoreAiFluency(o: {
           '"caughtMistakes":[{"ref":"A3","note":"what the AI got wrong and how they caught it"}],"summary":"2 sentences for the hiring team"}',
       }],
     })
+    meterClaude(res, 'solve_fluency')
     if (res.stop_reason === 'max_tokens' || res.stop_reason === 'refusal') return null
     const j = outermostJson(res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join(''))
     if (!j) return null
@@ -208,6 +210,7 @@ export async function checkCodeProvenance(o: { task: WorkSampleTask; language: s
           'Return JSON: {"aiLikelihood":0-1,"rationale":"one sentence citing the specific tells","span":"a short verbatim snippet (<=160 chars) of the code or process that best evidences it"}',
       }],
     })
+    meterClaude(res, 'solve_provenance')
     const j = outermostJson(res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join(''))
     const confidence = Math.max(0, Math.min(1, Number(j?.aiLikelihood) || 0))
     if (confidence < FLAG_THRESHOLD) return null

@@ -15,6 +15,7 @@ import { appUrl } from '@/lib/screen/app-url'
 import { claimReport, markReport, serverReportInput } from '@/lib/screen/report/pipeline'
 import { readSelection, TIER_INFO } from '@/lib/screen/rubrics/types'
 import { applyTierVerdict, reconcileRubricResults, type RubricAssessment } from '@/lib/screen/rubrics/scoring'
+import { meterClaude } from '@/lib/costs/meter'
 
 // Fixpack 6 #3: when the caller sends no transcript/responses (recruiter
 // "Generate Report", the server sweep), use what the server already persisted
@@ -308,6 +309,7 @@ export async function POST(req: NextRequest) {
       ],
       // NOTE: SCORING_MODEL is Opus 4.8, which rejects temperature/top_p/top_k (400).
     })
+    meterClaude(response, 'report', { subjectId: interviewId })
 
     if (response.stop_reason === 'max_tokens') {
       console.error('[generate-report] Output truncated at max_tokens')

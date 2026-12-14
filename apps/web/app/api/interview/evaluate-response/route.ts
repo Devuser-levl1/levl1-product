@@ -16,6 +16,7 @@ import { DELIBERATION_GUIDANCE, sanitizeDeliberation, reconcileDecision, type De
 import { sanitizeFacts, factsBlock, FACTS_JSON_HINT } from '@/lib/screen/session/facts'
 import { fairScoringRules, reconcileQuestionScore, reframeProbe } from '@/lib/screen/session/fair-scoring'
 import { oneQuestion } from '@/lib/screen/interview/single-question'
+import { meterClaude } from '@/lib/costs/meter'
 
 type Processed = { payload: Record<string, unknown>; deliberation: Deliberation; changed: string[] }
 
@@ -346,6 +347,7 @@ export async function POST(req: NextRequest) {
         attempts = attempt
         try {
           const res = await callBrain()
+          meterClaude(res, 'evaluate', { subjectId: interviewId })
           const raw   = res.content[0]?.type === 'text' ? res.content[0].text : '{}'
           const clean = raw.replace(/```json|```/g, '').trim()
           result = JSON.parse(clean) as Record<string, unknown>
@@ -438,7 +440,7 @@ function streamDecision(o: {
           decisionMs = Date.now() - o.brainT0
           send('decision', p.payload)
         })
-        await stream.finalMessage()
+        meterClaude(await stream.finalMessage(), 'evaluate', { subjectId: o.interviewId })
         const clean = text.replace(/```json|```/g, '').trim()
         const a = clean.indexOf('{'); const b = clean.lastIndexOf('}')
         const raw = JSON.parse(a >= 0 && b > a ? clean.slice(a, b + 1) : clean) as Record<string, unknown>

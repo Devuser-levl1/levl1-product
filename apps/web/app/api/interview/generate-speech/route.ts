@@ -7,6 +7,7 @@ import { getSessionFromRequest } from '@/lib/auth'
 import { verifyVoiceToken } from '@/lib/screen/interview/voice-token'
 import { ttsModel, ttsSupportsAudioTags } from '@/lib/screen/interview/voice-config'
 import { stripAudioTags, limitAudioTags } from '@/lib/screen/interview/audio-tags'
+import { recordCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 
@@ -123,6 +124,10 @@ export async function POST(req: NextRequest) {
     // Don't leak upstream detail to the browser.
     return NextResponse.json({ error: `Voice service returned ${upstream.status}` }, { status: upstream.status === 429 ? 429 : 502 })
   }
+
+  // Characters actually sent to ElevenLabs (after pronunciation fixes) — what it bills on.
+  recordCost(warm ? 'voice_warmup' : interviewId ? 'interviewer_voice' : 'voice_preview',
+    [{ provider: 'elevenlabs', model: modelId, metric: 'tts_chars', quantity: text.length }], { subjectId: interviewId, agencyId: session?.agencyId })
 
   if (warm) {
     // Drain and discard: the point is only to make the next real line fast.

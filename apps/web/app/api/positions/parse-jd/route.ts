@@ -4,6 +4,7 @@ import { SCORING_MODEL } from '@/lib/screen/interview/model'
 import { recruiterAccess } from '@/lib/screen/recruiter/access'
 import { parseExperience, sanitizeExperience } from '@/lib/screen/position-config'
 import { sanitizeMustHaves } from '@/lib/screen/recruiter/must-haves'
+import { meterClaude } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
 JD: ${jdText}`,
       }],
     })
+    meterClaude(response, 'jd_parse', { agencyId: access.session.agencyId })
 
     const raw = response.content[0].type === 'text' ? response.content[0].text : ''
     // Strip markdown fences if present

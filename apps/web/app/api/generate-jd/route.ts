@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { SCORING_MODEL } from "@/lib/screen/interview/model";
 import { formatExperience, parseExperience, sanitizeExperience } from "@/lib/screen/position-config";
+import { meterClaude } from '@/lib/costs/meter'
+import { getSessionFromRequest } from '@/lib/auth'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -80,6 +82,7 @@ Make it compelling, specific, and appropriately senior for a ${experienceText} $
       system: systemPrompt,
       messages: [{ role: "user", content: userPrompt }],
     });
+    meterClaude(message, 'jd_generate', { agencyId: getSessionFromRequest(req)?.agencyId });
 
     const jdText = message.content
       .filter((b) => b.type === "text")

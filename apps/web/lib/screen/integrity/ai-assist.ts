@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { CLAUDE_MODEL } from '@/lib/ai/model'
+import { meterClaude } from '@/lib/costs/meter'
 
 // ── T2-1 AI-assisted answer detection (Screen-scoped, Build 02) ────────────
 // Assesses whether an answer shows LLM-pattern tells, AND whether it represents
@@ -60,6 +61,7 @@ Return ONLY JSON (no markdown):
 
   try {
     const resp = await client.messages.create({ model: CLAUDE_MODEL, max_tokens: 400, temperature: 0, messages: [{ role: 'user', content: prompt }] })
+    meterClaude(resp, 'integrity_answer')
     const raw = resp.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('')
     const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim()) as { aiLikelihood?: number; rationale?: string; span?: string }
     const confidence = Math.max(0, Math.min(1, Number(parsed.aiLikelihood) || 0))

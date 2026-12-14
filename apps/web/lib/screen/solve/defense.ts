@@ -5,6 +5,7 @@ import { digest, type TimelineEvent } from '@/lib/screen/workspace/timeline'
 import type { WorkSampleTask } from '@/lib/screen/workspace/task'
 import type { FinalTestRow } from './evaluate'
 import type { AiPolicy } from './config'
+import { meterClaude } from '@/lib/costs/meter'
 
 // ── Defend-your-submission brain (Screen-scoped, server-only) ──────────────
 // The moat: a short AI interview where the candidate defends THEIR submission.
@@ -99,6 +100,7 @@ export async function nextDefenseTurn(c: DefenseContext, turns: DefenseTurn[]): 
             'Return JSON: {"done": false, "say": "<your next question>"} or {"done": true}',
         }],
       })
+      meterClaude(res, 'solve_defense')
       if (res.stop_reason !== 'max_tokens' && res.stop_reason !== 'refusal') {
         const j = outermostJson(res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join(''))
         if (j?.done === true && followUpsAsked >= 2) return { say: closingLine(c.firstName), done: true }

@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { SCREEN_UTILITY_MODEL } from '@/lib/screen/interview/model'
 import type { WorkSampleTask } from '@/lib/screen/workspace/task'
+import { meterClaude } from '@/lib/costs/meter'
 
 // ── Solve built-in AI assistant (Screen-scoped, server-only) ───────────────
 // Only when the position allows outside AI help (config.aiPolicy = 'allowed').
@@ -72,6 +73,7 @@ export async function askAssistant(o: {
         { role: 'user', content: (o.code !== null ? `My current code:\n\`\`\`${o.language}\n${o.code.slice(0, 12_000)}\n\`\`\`\n\n` : '') + o.prompt },
       ],
     })
+    meterClaude(res, 'solve_assistant')
     const text = res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('').slice(0, 12_000)
     if (!text.trim()) throw new Error(`empty response (${res.stop_reason})`)
     return { ...base, response: text, blocks: codeBlocks(o.id, text), ms: Date.now() - started }

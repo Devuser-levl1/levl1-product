@@ -13,7 +13,7 @@ import { HEARTBEAT_MS, type HeartbeatInput } from '@/lib/screen/control-room/liv
 import { DemoSalesCTA } from '@/components/interviews/DemoSalesCTA'
 import { detectTerminationIntent } from '@/lib/screen/session/termination'
 import { TERMINATION_REASONS, TerminationReason } from '@/lib/screen/session/lifecycle'
-import { ScribeStt, DEFAULT_KEYTERMS, prefetchScribeToken } from '@/lib/screen/interview/scribe-stt'
+import { ScribeStt, DEFAULT_KEYTERMS, prefetchScribeToken, reportSttUsage } from '@/lib/screen/interview/scribe-stt'
 import { sttKeyterms, normalizeSpokenTech } from '@/lib/screen/tech-terms'
 import { playStreamedSpeech, unlockTtsAudio, TtsError, TTS_TIMING, type StreamHandle } from '@/lib/screen/interview/tts-stream'
 import { BargeInDetector, BARGE_IN_CONFIG } from '@/lib/screen/interview/barge-in'
@@ -1327,6 +1327,7 @@ export default function InterviewPage() {
           if (text) { hasSpokenRef.current = true; if (speechStartedAtRef.current === null) speechStartedAtRef.current = Date.now(); setListeningHint(''); clearSilenceTimers() }
         },
         onUtteranceEnd: (text) => captureNow(text),
+        onUsage: (secs, model) => reportSttUsage(voiceTokenRef.current?.token, secs, model),   // cost metering only
         // A socket/auth/quota failure before the candidate was heard → Web Speech
         // for the rest of the session instead of a silent, dead mic.
         onError: (reason) => {
@@ -1670,6 +1671,7 @@ export default function InterviewPage() {
         const r = await fetch('/api/interview/generate-dynamic-question', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            interviewId,
             dynamicType: 'simplify',
             questionText: q.question,
             lastResponse: responseText,
@@ -2322,7 +2324,7 @@ export default function InterviewPage() {
           try {
             const r = await fetch('/api/interview/closing', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ question: q, role: position?.title, company: position?.company, interviewerName: identityRef.current.interviewer, candidateFirstName: identityRef.current.candidate }),
+              body: JSON.stringify({ interviewId, question: q, role: position?.title, company: position?.company, interviewerName: identityRef.current.interviewer, candidateFirstName: identityRef.current.candidate }),
             })
             if (r.ok) a = (await r.json()).line ?? ''
           } catch { /* fallback below */ }
@@ -2702,7 +2704,7 @@ export default function InterviewPage() {
     try {
       const r = await fetch('/api/interview/warmup', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ beat: 'opener', firstName, role: position.title, dayContext: ctx, interviewerName: interviewerRef.current.name }),
+        body: JSON.stringify({ interviewId, beat: 'opener', firstName, role: position.title, dayContext: ctx, interviewerName: interviewerRef.current.name }),
       })
       if (r.ok) opener = (await r.json()).line
     } catch { /* fall back below */ }
@@ -2726,7 +2728,7 @@ export default function InterviewPage() {
       try {
         const r = await fetch('/api/interview/warmup', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ candidateReply: r1, firstName, role: position.title, dayContext: ctx, interviewerName: interviewerRef.current.name }),
+          body: JSON.stringify({ interviewId, candidateReply: r1, firstName, role: position.title, dayContext: ctx, interviewerName: interviewerRef.current.name }),
         })
         if (r.ok) { const line = (await r.json()).line; if (line) return line }
       } catch { /* fall back below */ }

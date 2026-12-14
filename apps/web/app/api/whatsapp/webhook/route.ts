@@ -5,6 +5,7 @@ import { sendEmail, agencyFromAddress } from '@/lib/emailService'
 import { formatSlotLabel } from '@/lib/slots'
 import { appUrl } from '@/lib/screen/app-url'
 import { withKey } from '@/lib/screen/recovery/server'
+import { withCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 
@@ -118,13 +119,13 @@ export async function POST(req: NextRequest) {
     ])
 
     // WhatsApp confirmation
-    await sendWhatsAppConfirmation({
+    await withCost({ positionId: candidate.positionId }, () => sendWhatsAppConfirmation({
       candidateName: candidate.name,
       candidatePhone: candidate.phone ?? digits,
       positionTitle: candidate.position.title,
       scheduledAt,
       interviewUrl,
-    })
+    }))
 
     // Email confirmation (best-effort)
     if (candidate.email && process.env.RESEND_API_KEY) {

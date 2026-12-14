@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { INTERVIEW_MODEL } from '@/lib/screen/interview/model'
 import { oneQuestion } from '@/lib/screen/interview/single-question'
+import { meterClaude, costSubject } from '@/lib/costs/meter'
 
 export async function POST(req: NextRequest) {
   try {
@@ -55,6 +56,7 @@ export async function POST(req: NextRequest) {
           `Generate ONE question now:`,
       }],
     })
+    meterClaude(res, 'hint', { subjectId: costSubject(body) })
 
     const raw = res.content[0].type === 'text'
       ? res.content[0].text.trim()

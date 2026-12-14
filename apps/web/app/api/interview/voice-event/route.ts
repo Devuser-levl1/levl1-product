@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { verifyVoiceToken } from '@/lib/screen/interview/voice-token'
+import { sttLiveModel } from '@/lib/screen/interview/voice-config'
+import { recordCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +25,7 @@ const WARNING: Record<string, string | null> = {
 // brain_unavailable = evaluate-response degraded (e.g. Anthropic out of credits) — alert.
 // barge_in = the candidate interrupted the interviewer (telemetry, info only).
 // turn_timing = per-answer latency breakdown (telemetry, info only).
+const MAX_STT_SECS = 30 * 60   // one answer can't plausibly be longer
 const KINDS = new Set(['retry', 'reconnecting', 'recovered', 'gave_up', 'blocked', 'stt_error', 'brain_unavailable', 'barge_in', 'turn_timing', 'identity_guard'])
 const TIMING_KEYS = ['path', 'sttTurnEndMs', 'brainMs', 'brainDegraded', 'gapBeforeVoiceMs', 'ttsFirstAudioMs', 'ttsAttempts', 'totalMs'] as const
 
@@ -30,6 +33,15 @@ export async function POST(req: NextRequest) {
   const interviewId = verifyVoiceToken(req.headers.get('x-voice-token'))
   if (!interviewId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = await req.json().catch(() => ({})) as { kind?: unknown; detail?: unknown; attempt?: unknown; timing?: unknown }
+  if (body.kind === 'stt_usage') {
+    // Live transcription runs browser → ElevenLabs, so the browser is the only
+    // place that knows how much audio was sent. Internal cost metering only.
+    const b = body as { audioSecs?: unknown; model?: unknown }
+    const secs = Math.min(MAX_STT_SECS, Number(b.audioSecs) || 0)
+    const model = typeof b.model === 'string' && /^[a-z0-9_]{3,64}$/.test(b.model) ? b.model : sttLiveModel()
+    recordCost('live_transcription', [{ provider: 'elevenlabs', model, metric: 'stt_live_seconds', quantity: secs, quality: 'client_reported' }], { subjectId: interviewId })
+    return NextResponse.json({ ok: true })
+  }
   const kind = typeof body.kind === 'string' && KINDS.has(body.kind) ? body.kind : null
   if (!kind) return NextResponse.json({ error: 'Unknown kind' }, { status: 400 })
   const detail = typeof body.detail === 'string' ? body.detail.slice(0, 200) : null

@@ -14,6 +14,7 @@ import { describeTopics, inferTopic, isRepeat, nextUncovered, scriptedForTopic, 
 import { sanitizeFacts, mergeFacts, factsBlock, sameLocation, asksRelocation, type CandidateFacts } from '@/lib/screen/session/facts'
 import { oneQuestion } from '@/lib/screen/interview/single-question'
 import { firstNameOf, guardIdentity, type SessionIdentity } from '@/lib/screen/session/identity'
+import { meterClaude } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30
@@ -103,6 +104,7 @@ export async function POST(req: NextRequest) {
               (Object.keys(skippedPrev).length ? `\nHiring-team questions answered from facts stated earlier (not asked aloud): ${Object.entries(skippedPrev).map(([id, a]) => `${id}: ${a}`).join('; ')}. Judge their verdicts from these.` : '') +
               '\n\nExtract the JSON now.' }],
           })
+          meterClaude(r, 'logistics_extract', { subjectId: interviewId })
           const text = r.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('')
           extracted = sanitizeExtraction(parseJson(text))
         } catch (e) {
@@ -163,6 +165,7 @@ export async function POST(req: NextRequest) {
           next: next ? describeTopics([next], knockouts) : 'none — confirm and close (done=true)',
         }, facts, earlier) }],
       })
+      meterClaude(r, 'logistics', { subjectId: interviewId })
       const text = r.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('')
       const j = parseJson(text)
       // Facts the model extracted from the whole conversation so far (merged, never dropped).

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { analyzeDiarization, type ScribeBatchWord } from '@/lib/screen/integrity/diarization'
 import { encryptString } from '@/lib/screen/privacy/crypto'
 import { sttBatchModel } from '@/lib/screen/interview/voice-config'
+import { recordCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120  // batch STT on a full interview can take a while
@@ -68,7 +69,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'diarize_failed', status: res.status }, { status: 502 })
     }
 
-    const data = (await res.json()) as { words?: ScribeBatchWord[] }
+    const data = (await res.json()) as { words?: ScribeBatchWord[]; audio_duration_secs?: number }
+    // Billed on audio length. If the response omits it, the last word's end is a
+    // floor (trailing silence is missed) and is marked as such.
+    const secs = Number(data.audio_duration_secs) || 0
+    recordCost('second_voice_check', [{
+      provider: 'elevenlabs', model: batchModel, metric: 'stt_batch_seconds',
+      quantity: secs || Math.max(0, ...(data.words ?? []).map((w) => Number(w.end) || 0)), quality: secs ? 'measured' : 'lower_bound',
+    }], { subjectId: interviewId })
     const segments = analyzeDiarization(data.words ?? [], {
       minWords: Number(process.env.FRAUD_DIARIZE_MIN_WORDS) || undefined,
       minDurationSec: Number(process.env.FRAUD_DIARIZE_MIN_SEC) || undefined,

@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   if (!me) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const [members, audit] = await Promise.all([
     prisma.adminUser.findMany({ where: { removedAt: null }, orderBy: [{ role: 'desc' }, { createdAt: 'asc' }] }),
-    prisma.adminAuditEvent.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }),
+    prisma.adminAuditEvent.findMany({ where: { NOT: { action: { startsWith: 'economics_' } } }, /* cost changes are for owners only */ orderBy: { createdAt: 'desc' }, take: 100 }),
   ])
   return NextResponse.json({
     me: { email: me.method === 'token' ? 'Emergency token session' : me.email, role: me.role },

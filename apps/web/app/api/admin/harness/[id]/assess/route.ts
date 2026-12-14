@@ -9,6 +9,7 @@ import { readLogisticsConfig } from '@/lib/screen/logistics/config'
 import { getPersona } from '@/lib/screen/harness/personas.server'
 import { resolveInterviewerVoice } from '@/lib/screen/interviewer-voice'
 import { ASSERTIONS, runAssertions, spokenTranscript, type AssertionResult, type Ev } from '@/lib/screen/harness/assert'
+import { meterClaude } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         system: 'You audit an AI interviewer\'s behaviour from a transcript. Be strict and literal. Return ONLY JSON.',
         messages: [{ role: 'user', content: `TRANSCRIPT:\n${spokenTranscript(log)}\n\nAnswer each check. Return {"checks":[{"id":"<id>","pass":true|false,"reason":"<one sentence>","excerpt":"<the exact interviewer line(s) that decide it, max 200 chars>"}]}\n\nCHECKS:\n${judge.map((j) => `- ${j.id}: ${j.question}`).join('\n')}` }],
       })
+      meterClaude(resp, 'harness', { subjectId: params.id, isDemo: true })
       const raw = resp.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('')
       const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) as { checks?: { id: string; pass: boolean; reason: string; excerpt?: string }[] }
       for (const c of j.checks ?? []) {

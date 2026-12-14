@@ -16,6 +16,10 @@ export const dynamic = 'force-dynamic'
 //   • Agency plan counters        → interviews used vs. the plan's allowance
 // Usage only — no prices, costs or margins.
 
+// The ONLY ledger rows customers may see. The same table also holds internal
+// cost events (kind 'cost') — select billing kinds explicitly, never "all".
+const LEDGER_LABEL: Record<string, string> = { solve_invite: 'Solve invites sent', solve_submission: 'Solve submissions', solve_defense: 'Solve defend interviews', solve_exec: 'Code runs (Solve)', solve_ai: 'AI assistant prompts (Solve)' }
+
 const PERIODS = { month: 'This month', '30d': 'Last 30 days', '90d': 'Last 90 days' } as const
 type Period = keyof typeof PERIODS
 const DAY = 86400_000
@@ -57,7 +61,7 @@ export async function GET(req: NextRequest) {
       orderBy: { invitedAt: 'desc' },
       take: 5000,
     }),
-    prisma.stageUsageEvent.groupBy({ by: ['stage', 'kind'], where: { agencyId, isDemo: false, createdAt: { gte: since } }, _sum: { units: true }, _count: { _all: true } }),
+    prisma.stageUsageEvent.groupBy({ by: ['stage', 'kind'], where: { agencyId, kind: { in: Object.keys(LEDGER_LABEL) }, isDemo: false, createdAt: { gte: since } }, _sum: { units: true }, _count: { _all: true } }),
     prisma.user.findMany({ where: { agencyId }, select: { email: true, name: true } }),
     prisma.client.findMany({ where: { agencyId }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
   ])
@@ -109,7 +113,6 @@ export async function GET(req: NextRequest) {
 
   // ── Allowance (plan counters; enterprise = unlimited)
   const limit = agency.plan === 'enterprise' ? null : agency.plan === 'trial' ? agency.trialLimit : agency.interviewsLimit
-  const LEDGER_LABEL: Record<string, string> = { solve_invite: 'Solve invites sent', solve_submission: 'Solve submissions', solve_defense: 'Solve defend interviews', solve_exec: 'Code runs (Solve)', solve_ai: 'AI assistant prompts (Solve)' }
 
   return NextResponse.json({
     period, periodLabel: PERIODS[period], since: since.toISOString(),

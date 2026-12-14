@@ -5,6 +5,8 @@ import { sanitizeMustHaves } from "@/lib/screen/recruiter/must-haves";
 import { readSelection, TIER_INFO } from "@/lib/screen/rubrics/types";
 import { STYLE_INFO, isInterviewStyle } from "@/lib/screen/interview-style";
 import { formatExperience, isJuniorExperience, isSeniorExperience, parseExperience, sanitizeConceptRubric, sanitizeExperience, sanitizeMix } from "@/lib/screen/position-config";
+import { meterClaude } from '@/lib/costs/meter'
+import { getSessionFromRequest } from '@/lib/auth'
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -242,6 +244,7 @@ Output ONLY the JSON object. No other text.`;
       system: systemPrompt,
       messages: [{ role: "user", content: userPrompt }],
     });
+    meterClaude(message, 'question_set', { agencyId: getSessionFromRequest(req)?.agencyId });
 
     const rawText = message.content
       .filter((b) => b.type === "text")

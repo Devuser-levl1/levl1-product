@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Mic, Keyboard, Send, CheckCircle2 } from 'lucide-react'
 import { Button, Alert, Textarea } from '@/components/screen/ui'
-import { ScribeStt, DEFAULT_KEYTERMS, prefetchScribeToken } from '@/lib/screen/interview/scribe-stt'
+import { ScribeStt, DEFAULT_KEYTERMS, prefetchScribeToken, reportSttUsage } from '@/lib/screen/interview/scribe-stt'
 import { playStreamedSpeech, unlockTtsAudio, type StreamHandle } from '@/lib/screen/interview/tts-stream'
 import { normalizeSpokenTech } from '@/lib/screen/tech-terms'
 import { interviewerNameForVoiceKey } from '@/lib/screen/interviewer-voice'
@@ -83,6 +83,7 @@ export function SolveDefense({ token, firstName, voiceAccent, interviewerName, i
         // A committed turn ends the answer (Scribe's turn prediction + grace already tolerate pauses).
         if (answerRef.current) void send(answerRef.current, 'voice')
       },
+      onUsage: (secs, model) => reportSttUsage(voiceTokenRef.current, secs, model),   // cost metering only
       onError: () => { setTyping(true); setVoiceNote('Speech recognition stopped working. Please type your answer instead.') },
     }, { keyterms: DEFAULT_KEYTERMS, normalize: normalizeSpokenTech, previousText: [...turns].reverse().find((x) => x.speaker === 'ai')?.text.slice(-300) })
     sttRef.current = stt

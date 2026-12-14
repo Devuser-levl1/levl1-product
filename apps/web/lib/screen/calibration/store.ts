@@ -12,6 +12,7 @@ import { readSelection, reviewReadiness, sanitizeRubricInput, snapshotOf, type R
 import { rowToContent, RUBRIC_CONTENT_SELECT } from '@/lib/screen/rubrics/store'
 import { generateOneRubric, generateRubricDrafts, generateTaskDraft, type PositionContext, type RubricDraft, type TaskDraft } from './generate'
 import { EMPTY_STATE, isLowConfidence, MIN_NOTE_CHARS, readState, rubricFlags, taskFlags, THIN_JD_CHARS, type CalibrationItem, type CalibrationState } from './types'
+import { withCost } from '@/lib/costs/meter'
 
 // ── Calibration orchestration (Screen-scoped, server-only) ─────────────────
 // AI drafts → moderator calibrates. Content lives in the rubric library / task
@@ -111,7 +112,7 @@ export async function startGeneration(positionId: string, agencyId: string, by: 
   if (state.status === 'generating' && state.startedAt && Date.now() - Date.parse(state.startedAt) < STUCK_MS) return { ok: true, state }
   const next: CalibrationState = { ...state, status: 'generating', error: null, startedAt: now(), model: SCORING_MODEL }
   await saveState(positionId, next)
-  void runGeneration(positionId, agencyId, by)
+  void withCost({ positionId }, () => runGeneration(positionId, agencyId, by))
   return { ok: true, state: next }
 }
 
@@ -234,8 +235,9 @@ async function verifyTaskRow(taskId: string): Promise<{ ok: boolean; note: strin
   if (!judge0Configured()) return { ok: false, note: 'Judge0 is not configured — tests can\'t be verified.' }
   const language = isWorkspaceLanguage(t.referenceLanguage) ? t.referenceLanguage : 'python'
   let failed = 0
+  const reference = t.referenceSolution
   for (const test of tests) {
-    const r = await execute({ language, ...executionPlan(language, t.referenceSolution, test.input) })
+    const r = await withCost({ agencyId: t.agencyId }, () => execute({ language, ...executionPlan(language, reference, test.input) }))
     if (!(r.status === 'ok' && outputsMatch(r.stdout, test.expected))) failed++
   }
   await prisma.taskBankItem.update({ where: { id: t.id }, data: { lastVerifiedAt: failed ? null : new Date() } })
@@ -374,12 +376,12 @@ export async function regenerateItem(positionId: string, agencyId: string, by: s
     if (item.kind === 'rubric') {
       const r = await prisma.rubricLibraryItem.findFirst({ where: { id: item.refId, agencyId }, select: RUBRIC_CONTENT_SELECT })
       const prev = r ? rowToContent(r) : null
-      const d = await generateOneRubric(ctx, { competency: prev?.subSkill ?? 'the same competency', instruction, previous: prev })
+      const d = await withCost({ positionId }, () => generateOneRubric(ctx, { competency: prev?.subSkill ?? 'the same competency', instruction, previous: prev }))
       if (item.decision === 'approved') await setSelection(p.id, p.rubricSelection, item.refId, null)
       fresh = await rubricItemFromDraft({ ...d, tier: item.tier ?? d.tier }, p, agencyId, by, ctx.existing, item.reuse ? null : item.refId)
     } else {
       const old = await prisma.taskBankItem.findFirst({ where: { id: item.refId, agencyId }, select: { title: true } })
-      const td = await generateTaskDraft(ctx, { instruction, previousTitle: old?.title })
+      const td = await withCost({ positionId }, () => generateTaskDraft(ctx, { instruction, previousTitle: old?.title }))
       fresh = await taskItemFromDraft(td, p, agencyId, by, item.reuse ? null : item.refId)
     }
     if (state.jdThin) fresh.flags.unshift('The JD is thin — the AI had little to go on.')
@@ -412,10 +414,10 @@ export async function addItem(positionId: string, agencyId: string, by: string, 
     } else if (body.type === 'rubric_ai') {
       const competency = (body.competency ?? '').trim().slice(0, 120)
       if (!competency) return fail(400, 'Name the competency to draft.')
-      const d = await generateOneRubric(ctx, { competency, instruction: body.instruction })
+      const d = await withCost({ positionId }, () => generateOneRubric(ctx, { competency, instruction: body.instruction }))
       it = await rubricItemFromDraft({ ...d, tier: body.tier ?? d.tier }, p, agencyId, by, ctx.existing)
     } else {
-      it = await taskItemFromDraft(await generateTaskDraft(ctx, { instruction: body.instruction }), p, agencyId, by)
+      it = await taskItemFromDraft(await withCost({ positionId }, () => generateTaskDraft(ctx, { instruction: body.instruction })), p, agencyId, by)
     }
     await saveState(p.id, { ...state, status: state.status === 'idle' ? 'ready' : state.status, items: [...state.items, it] })
     return { ok: true as const }

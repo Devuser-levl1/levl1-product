@@ -33,6 +33,8 @@ export interface ScribeSttHandlers {
   onUtteranceEnd?: (text: string, words: ScribeWord[]) => void
   onError?: (reason: string) => void
   onClose?: () => void
+  /** Seconds of audio sent to Scribe (passive cost metering) — once, when the turn's socket is released. */
+  onUsage?: (audioSecs: number, model: string) => void
 }
 
 export interface ScribeSttOptions {
@@ -141,6 +143,7 @@ export class ScribeStt {
   private replay: ArrayBuffer[] = []         // everything sent until the first transcript (auth retry)
   private replaySamples = 0
   private gotTranscript = false
+  private sentSamples = 0                    // metering only
   private retried = false
   private firstChunkSent = false
   private committed: string[] = []
@@ -251,6 +254,7 @@ export class ScribeStt {
       if (prev) msg.previous_text = prev.slice(-1000)
     }
     ws.send(JSON.stringify(msg))
+    this.sentSamples += buf.byteLength / 2
     if (!this.gotTranscript && this.replaySamples < MAX_QUEUE_SAMPLES) { this.replay.push(buf); this.replaySamples += buf.byteLength / 2 }
   }
 
@@ -351,6 +355,7 @@ export class ScribeStt {
   simulateMessage(msg: Record<string, unknown>) { if (!this.stopped) this.onMessage({ data: JSON.stringify(msg) } as MessageEvent, false) }
 
   private cleanup() {
+    if (this.sentSamples) { const secs = this.sentSamples / TARGET_RATE; this.sentSamples = 0; try { this.handlers.onUsage?.(secs, this.model) } catch {} }
     try { this.node?.disconnect() } catch {}
     try { this.source?.disconnect() } catch {}
     try { this.audioCtx?.close() } catch {}
@@ -393,4 +398,10 @@ function base64FromBuffer(buf: ArrayBuffer): string {
   let binary = ''
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)))
   return btoa(binary)
+}
+
+/** Report audio seconds for internal cost metering. Fire-and-forget; never affects the turn. */
+export function reportSttUsage(voiceToken: string | null | undefined, audioSecs: number, model: string) {
+  if (!voiceToken || !(audioSecs > 0)) return
+  fetch('/api/interview/voice-event', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-voice-token': voiceToken }, body: JSON.stringify({ kind: 'stt_usage', audioSecs, model }), keepalive: true }).catch(() => {})
 }

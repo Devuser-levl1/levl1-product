@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { LIVE_INTERVIEW_MODEL } from '@/lib/screen/interview/model'
 import { warmupFollowupSystem, warmupOpenerSystem } from '@/lib/screen/session/persona'
 import { identityFromBody, guardIdentity } from '@/lib/screen/session/identity'
+import { meterClaude, costSubject } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 20
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
             `Write the single reactive follow-up line now.`,
       }],
     })
+    meterClaude(resp, 'warmup', { subjectId: costSubject(body) })
     const line = resp.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('').trim()
     return NextResponse.json({ line: named(line || fallback) })
   } catch (e) {

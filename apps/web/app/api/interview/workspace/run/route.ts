@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { loadWorkspaceSession, MAX_CODE_CHARS, MAX_EXECUTIONS } from '@/lib/screen/workspace/session'
 import { execute, judge0Configured, type ExecResult } from '@/lib/screen/workspace/judge0'
 import { executionPlan, isWorkspaceLanguage, outputsMatch } from '@/lib/screen/workspace/task'
+import { withCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
 
     if (kind === 'run') {
       const stdin = typeof body.stdin === 'string' ? body.stdin.slice(0, 8000) : (tests.find((t) => !t.hidden)?.input ?? '')
-      const r = await execute({ language, ...executionPlan(language, code, stdin) })
+      const r = await withCost({ subjectId: interviewId }, () => execute({ language, ...executionPlan(language, code, stdin) }))
       response = { kind, ...briefOutput(r) }
       record = { at: new Date().toISOString(), kind, status: r.status, ms: r.timeSec != null ? Math.round(r.timeSec * 1000) : null }
     } else {
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
       const results: { id: string; name: string; hidden: boolean; passed: boolean; status: string; actual?: string; expected?: string; input?: string; stderr?: string }[] = []
       for (let i = 0; i < tests.length; i += 3) {
         const batch = tests.slice(i, i + 3)
-        const outs = await Promise.all(batch.map((t) => execute({ language, ...executionPlan(language, code, t.input) })))
+        const outs = await Promise.all(batch.map((t) => withCost({ subjectId: interviewId }, () => execute({ language, ...executionPlan(language, code, t.input) }))))
         batch.forEach((t, j) => {
           const r = outs[j]
           const passed = r.status === 'ok' && outputsMatch(r.stdout, t.expected)

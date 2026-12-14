@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { LIVE_INTERVIEW_MODEL } from '@/lib/screen/interview/model'
 import { identityFromBody, guardIdentity } from '@/lib/screen/session/identity'
 import { closingAnswerSystem, closingFallback } from '@/lib/screen/session/closing'
+import { meterClaude, costSubject } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 20
@@ -30,6 +31,7 @@ export async function POST(req: NextRequest) {
       system: closingAnswerSystem(identity),
       messages: [{ role: 'user', content: `Role: ${role}${company ? `\nCompany: ${company}` : ''}\n\nThe candidate asks: "${question}"\n\nWrite your spoken answer now.` }],
     })
+    meterClaude(resp, 'closing', { subjectId: costSubject(body) })
     const line = resp.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('').trim()
     const g = guardIdentity(line || fallback, identity)
     if (g.fixed.length) console.warn(JSON.stringify({ evt: 'identity_guard', route: 'closing', fixed: g.fixed }))

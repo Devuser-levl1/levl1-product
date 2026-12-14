@@ -8,6 +8,7 @@ import { sendWhatsAppInvite } from '@/lib/whatsappService'
 import { generateAvailableSlots, formatSlotLabel } from '@/lib/slots'
 import { appUrl } from '@/lib/screen/app-url'
 import { withKey } from '@/lib/screen/recovery/server'
+import { withCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 
@@ -124,15 +125,16 @@ export async function POST(req: NextRequest) {
         value: d.toISOString(),
       }))
 
-      sendWhatsAppInvite({
+      const phone = candidate.phone
+      withCost({ positionId: candidate.positionId }, () => sendWhatsAppInvite({
         candidateName:  candidate.name,
-        candidatePhone: candidate.phone,
+        candidatePhone: phone,
         positionTitle:  candidate.position.title,
         company:        candidate.position.company,
         agencyName:     agency.senderName ?? agency.name,
         availableSlots,
         schedulingUrl,
-      }).catch((e) => console.error('[send-invite] WhatsApp failed:', e instanceof Error ? e.message : e))
+      })).catch((e) => console.error('[send-invite] WhatsApp failed:', e instanceof Error ? e.message : e))
     } else {
       console.log('[send-invite] Candidate has no phone — WhatsApp invite skipped')
     }

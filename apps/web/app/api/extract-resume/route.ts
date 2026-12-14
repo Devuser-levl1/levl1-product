@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { SCREEN_UTILITY_MODEL } from '@/lib/screen/interview/model'
 import { extractTextFromFile } from '@/lib/parseResume'
+import { meterClaude } from '@/lib/costs/meter'
+import { getSessionFromRequest } from '@/lib/auth'
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,7 +31,7 @@ export async function POST(req: NextRequest) {
       console.log(`File received: "${fileName}" | type: ${fileType} | size: ${buffer.length} bytes`)
 
       try {
-        resumeText = await extractTextFromFile(buffer, fileType, fileName)
+        resumeText = await extractTextFromFile(buffer, fileType, fileName, (call) => { meterClaude(call, 'resume_ocr', { agencyId: getSessionFromRequest(req)?.agencyId }) })
         console.log(`Text extracted from file | length: ${resumeText.length} chars`)
       } catch (parseErr) {
         const msg = parseErr instanceof Error ? parseErr.message : 'File parsing failed'
@@ -103,6 +105,7 @@ export async function POST(req: NextRequest) {
         'Return ONLY valid JSON with no markdown, no code fences, no explanation.',
       messages: [{ role: 'user', content: userPrompt }],
     })
+    meterClaude(response, 'resume_parse', { agencyId: getSessionFromRequest(req)?.agencyId })
 
     console.log('Claude response received')
 

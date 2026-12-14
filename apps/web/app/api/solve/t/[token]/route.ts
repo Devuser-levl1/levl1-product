@@ -15,6 +15,7 @@ import { recordStageUsage } from '@/lib/screen/solve/usage'
 import { SOLVE_NOTICE_VERSION } from '@/lib/screen/solve/notice'
 import { askAssistant, AI_MAX_PROMPTS, AI_PROMPT_MAX_CHARS, type AiExchange } from '@/lib/screen/solve/assistant'
 import { aiUsageMetrics, aiUsageText } from '@/lib/screen/solve/ai-usage'
+import { withCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -72,6 +73,8 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
     const s = await loadByToken(params.token)
     if (!s) return NextResponse.json({ error: 'This link is not valid. It may have been replaced by a newer invite.' }, { status: 404 })
     const body = await req.json().catch(() => ({})) as Record<string, unknown>
+    // Everything metered below (code runs, assistant, defense) belongs to this submission.
+    return await withCost({ subjectId: s.id }, async () => {
     switch (body.action) {
       case 'consent': return consent(s, req)
       case 'start': return start(s)
@@ -90,6 +93,7 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
       }
       default: return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
     }
+    })
   } catch (err) {
     console.error('[solve/t]', err instanceof Error ? err.message : err)
     return NextResponse.json({ error: 'Something went wrong. Your saved work is safe; please try again.' }, { status: 500 })

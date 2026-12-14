@@ -5,6 +5,7 @@ import { detectLatencyAnomaly } from '@/lib/screen/integrity/latency'
 import { analyzePaste } from '@/lib/screen/integrity/paste'
 import { analyzeAiAssist } from '@/lib/screen/integrity/ai-assist'
 import { analyzeCadence } from '@/lib/screen/integrity/cadence'
+import { withCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -64,10 +65,10 @@ export async function POST(req: NextRequest) {
 
     // AI-assist content check — the cost lever (skipped when the tier disables it).
     const aiAssistEnabled = (interview.position?.aiAssistCheck ?? true) && process.env.SCREEN_AI_ASSIST_DISABLED !== 'true'
-    const aiFlag = await analyzeAiAssist(
+    const aiFlag = await withCost({ subjectId: interviewId }, () => analyzeAiAssist(
       { answer, baseline: typeof body.baseline === 'string' ? body.baseline : undefined, questionText: body.questionText, statedExperience: interview.candidate?.currentTitle ?? null },
       { enabled: aiAssistEnabled },
-    )
+    ))
 
     // Read-aloud cadence — cheap text heuristic, spoken answers only (corroborating).
     const cadenceFlag = analyzeCadence({ answer, spoken: body.spoken === true })

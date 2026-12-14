@@ -6,6 +6,7 @@ import { digest, type TimelineEvent } from '@/lib/screen/workspace/timeline'
 import { openArray, openText } from '@/lib/screen/privacy/fields'
 import { sanitizeSolveConfig, type IntegrityLevel } from './config'
 import { recordStageUsage } from './usage'
+import { withCost } from '@/lib/costs/meter'
 
 // ── Solve submit + auto-evaluation (Screen-scoped, server-only) ────────────
 // On submit (or deadline auto-submit):
@@ -89,7 +90,7 @@ export async function finalizeSubmission(id: string, opts: { auto?: boolean } = 
 
   let finalTests: FinalTestRow[] | null = null
   if (task && quality !== 'empty') {
-    try { finalTests = await runAllTests(task, language, code) } catch (e) { console.warn('[solve] final tests failed:', e instanceof Error ? e.message : e) }
+    try { finalTests = await withCost({ subjectId: id }, () => runAllTests(task, language, code)) } catch (e) { console.warn('[solve] final tests failed:', e instanceof Error ? e.message : e) }
   }
   const timeline = openArray<TimelineEvent>(row.timeline)
   const counters = (row.integrity && typeof row.integrity === 'object' ? row.integrity : null) as { tabSwitches?: number; awayMs?: number } | null

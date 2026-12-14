@@ -8,6 +8,7 @@ import { sanitizeTask, type WorkSampleTask } from './task'
 import { sanitizeRubric, DIMENSION_LABEL } from '@/lib/screen/taskbank/types'
 import { isConfidence, minConfidence, type Confidence } from '@/lib/screen/session/confidence'
 import { isScoredSegment } from '@/lib/screen/session/closing'
+import { meterClaude, withCost } from '@/lib/costs/meter'
 
 // ── Work-sample judgment scoring (Screen-scoped, server-only) ──────────────
 // SEPARATE axes from the competency score — never blended into it:
@@ -69,14 +70,14 @@ export async function scoreWorkSample(interviewId: string): Promise<WorkSampleSc
   if (!row) return null
   const task = sanitizeTask(row.task)
   if (!task) return null
-  const scores = await scoreWork({
+  const scores = await withCost({ subjectId: interviewId }, () => scoreWork({
     task,
     code: openText(row.code) ?? '',
     language: row.language,
     timeline: openArray<TimelineEvent>(row.timeline),
     tests: (Array.isArray(row.lastTests) ? row.lastTests : []) as TestRow[],
     defenseLines: defenseExchange(openArray<StoredEntry>(row.interview.transcript), task.title),
-  })
+  }))
   if (!scores) return null
   await prisma.interviewWorkSample.update({ where: { interviewId }, data: { scores: scores as unknown as Prisma.InputJsonValue } })
   return scores
@@ -135,6 +136,7 @@ export async function scoreWork(input: WorkScoringInput): Promise<WorkSampleScor
         '"summary":"2-3 sentences for the hiring team"}',
     }],
   })
+  meterClaude(res, 'work_sample_score')
   if (res.stop_reason === 'max_tokens' || res.stop_reason === 'refusal') return null
   const j = outermostJson(res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join(''))
   if (!j) return null

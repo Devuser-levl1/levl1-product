@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { recruiterAccess } from '@/lib/screen/recruiter/access'
 import { SCORING_MODEL } from '@/lib/screen/interview/model'
 import { RUBRIC_MAX, formatExperience, parseExperience, sanitizeConceptRubric, sanitizeExperience } from '@/lib/screen/position-config'
+import { meterClaude } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
           `\nJob description:\n${jdText || '(none provided)'}`,
       }],
     })
+    meterClaude(r, 'concept_rubric', { agencyId: access.session.agencyId })
     const text = r.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('')
     const json = text.replace(/```json|```/g, '').match(/\{[\s\S]*\}/)?.[0]
     const rubric = sanitizeConceptRubric(json ? (JSON.parse(json) as { rubric?: unknown }).rubric : [])

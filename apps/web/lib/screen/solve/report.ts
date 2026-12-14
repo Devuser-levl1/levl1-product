@@ -14,6 +14,7 @@ import type { DefenseTurn } from './defense'
 import type { AiExchange } from './assistant'
 import { aiUsageMetrics, scoreAiFluency, checkCodeProvenance, type AiUsageMetrics, type AiFluency } from './ai-usage'
 import { minConfidence, type Confidence } from '@/lib/screen/session/confidence'
+import { meterClaude, withCost } from '@/lib/costs/meter'
 
 // ── Solve report (Screen-scoped, server-only) ──────────────────────────────
 // Evidence-based and verdict-forward, like the Screen report:
@@ -177,6 +178,7 @@ export async function generateSolveReport(id: string): Promise<SolveReport> {
         (selection.length ? ',"rubric":[{"rubricId":"…","rating":"met","evidence":"…"}]' : '') + '}',
     }],
   })
+  meterClaude(res, 'solve_report')
   if (res.stop_reason === 'max_tokens' || res.stop_reason === 'refusal') throw new Error(`Verdict call stopped: ${res.stop_reason}`)
   const j = outermostJson(res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join(''))
   if (!j) throw new Error('Verdict call returned no JSON')
@@ -226,7 +228,7 @@ export async function runSolveReport(id: string): Promise<boolean> {
   inflight.add(id)
   try {
     await prisma.solveSubmission.update({ where: { id }, data: { reportStatus: 'generating', reportAttempts: { increment: 1 }, reportUpdatedAt: new Date(), reportError: null } })
-    const report = await generateSolveReport(id)
+    const report = await withCost({ subjectId: id }, () => generateSolveReport(id))
     const done = await prisma.solveSubmission.update({
       where: { id },
       data: {

@@ -6,6 +6,7 @@ import { SCREEN_UTILITY_MODEL } from '@/lib/screen/interview/model'
 import { chunkAnswer } from '@/lib/screen/harness/persona'
 import { planTurn, type TurnMode } from '@/lib/screen/harness/persona-prompt'
 import { getPersona, harnessEnabled } from '@/lib/screen/harness/personas.server'
+import { meterClaude } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
   try {
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
     const r = await client.messages.create({ model: SCREEN_UTILITY_MODEL, max_tokens: 400, system: plan.system, messages: [{ role: 'user', content: plan.user }] })
+    meterClaude(r, 'harness', { subjectId: interviewId, isDemo: true })
     const text = r.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join(' ').replace(/^["']|["']$/g, '').replace(/\s+/g, ' ').trim()
     if (!text) return NextResponse.json({ error: 'empty persona reply' }, { status: 502 })
     const chunks = plan.chunkable ? chunkAnswer(text, persona, h.seed, turn) : [{ text, pauseAfterMs: 0 }]

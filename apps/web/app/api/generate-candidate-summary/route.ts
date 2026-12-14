@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { SCREEN_UTILITY_MODEL } from '@/lib/screen/interview/model'
+import { meterClaude } from '@/lib/costs/meter'
+import { getSessionFromRequest } from '@/lib/auth'
 
 export async function POST(req: NextRequest) {
   try {
@@ -57,6 +59,7 @@ export async function POST(req: NextRequest) {
           (transcriptExcerpt ? `Transcript excerpt:\n${transcriptExcerpt.slice(0, 1500)}\n` : ''),
       }],
     })
+    meterClaude(response, 'candidate_summary', { agencyId: getSessionFromRequest(req)?.agencyId })
 
     const summary = response.content[0].type === 'text' ? response.content[0].text.trim() : ''
 

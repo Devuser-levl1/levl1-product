@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { LayoutDashboard, Mic, Code2, Users2, Building2, Megaphone, HeartPulse, LifeBuoy, FlaskConical, TestTubes, LogOut, UserCog } from 'lucide-react'
+import { LayoutDashboard, Mic, Code2, Users2, Building2, Megaphone, HeartPulse, LifeBuoy, FlaskConical, TestTubes, LogOut, UserCog, Scale } from 'lucide-react'
 import { ScreenLogo } from '@/components/screen/brand/ScreenLogo'
 import { PRODUCTS } from '@/config/site'
 
@@ -12,7 +12,7 @@ import { PRODUCTS } from '@/config/site'
 // The funnel nav is driven by config/site PRODUCTS — the one place the
 // Screen → Solve → Interview product names and status live.
 
-type NavItem = { href: string; label: string; icon: React.ReactNode; badge?: string }
+type NavItem = { href: string; label: string; icon: React.ReactNode; badge?: string; ownerOnly?: boolean }
 const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const
 const NAV: { group: string | null; items: NavItem[] }[] = [
   { group: null, items: [{ href: '/admin', label: 'Overview', icon: <LayoutDashboard {...ICON} /> }] },
@@ -23,6 +23,8 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
   ] },
   { group: 'Customers', items: [{ href: '/admin/agencies', label: 'Accounts', icon: <Building2 {...ICON} /> }] },
   { group: 'Growth', items: [{ href: '/admin/leads', label: 'Leads', icon: <Megaphone {...ICON} /> }] },
+  // Costs and margins: owners only (the API enforces it; hiding the link is just tidy).
+  { group: 'Business', items: [{ href: '/admin/economics', label: 'Costs & margins', icon: <Scale {...ICON} />, ownerOnly: true }] },
   { group: 'Operations', items: [
     { href: '/admin/ops', label: 'Report health', icon: <HeartPulse {...ICON} /> },
     { href: '/admin/support', label: 'Support inbox', icon: <LifeBuoy {...ICON} /> },
@@ -38,7 +40,7 @@ const isActive = (path: string, href: string) => (href === '/admin' ? path === '
 export function Shell({ children, title, subtitle, actions }: { children: React.ReactNode; onSignOut?: () => void; title?: React.ReactNode; subtitle?: React.ReactNode; actions?: React.ReactNode }) {
   const path = usePathname() ?? '/admin'
   const router = useRouter()
-  const [me, setMe] = useState<{ email: string; method: string } | null>(null)
+  const [me, setMe] = useState<{ email: string; method: string; role?: string } | null>(null)
   useEffect(() => {
     fetch('/api/admin/me', { cache: 'no-store' }).then((r) => {
       if (r.status === 401) { router.replace('/admin/login'); return null }
@@ -56,7 +58,7 @@ export function Shell({ children, title, subtitle, actions }: { children: React.
       <aside className="adm-side" aria-label="Admin navigation">
         <Link href="/admin" className="adm-brand"><ScreenLogo height={22} tone="auto" /><span>Admin</span></Link>
         <nav className="adm-nav">
-          {NAV.map((g, i) => (
+          {NAV.map((g) => ({ ...g, items: g.items.filter((it) => !it.ownerOnly || me?.role === 'owner') })).filter((g) => g.items.length).map((g, i) => (
             <div key={i} className="adm-group">
               {g.group && <div className="adm-group-label">{g.group}</div>}
               {g.items.map((it) => (
@@ -106,11 +108,12 @@ export function Card({ children, pad }: { children: React.ReactNode; pad?: boole
   return <div className="adm-card" style={pad ? { padding: 16 } : undefined}>{children}</div>
 }
 
-export function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
+/** head items: a label, or { num: label } to right-align it over a numeric column. */
+export function Table({ head, children }: { head: (string | { num: string })[]; children: React.ReactNode }) {
   return (
     <div className="adm-table-wrap">
       <table className="adm-table">
-        <thead><tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr></thead>
+        <thead><tr>{head.map((h, i) => (typeof h === 'string' ? <th key={i} scope="col">{h}</th> : <th key={i} scope="col" style={{ textAlign: 'right' }}>{h.num}</th>))}</tr></thead>
         <tbody>{children}</tbody>
       </table>
     </div>
@@ -200,6 +203,8 @@ const ADMIN_CSS = `
 [data-lv-theme="dark"] .adm-root{--adm-series:#7378F2}
 @media screen and (prefers-color-scheme: dark){html[data-lv-app]:not([data-lv-theme="light"]) .adm-root{--adm-series:#7378F2}}
 @media (max-width:860px){
+  .adm-main .lv-tabs{overflow-x:auto}
+  .adm-main .lv-tab{flex-shrink:0;white-space:nowrap}
   .adm-root{flex-direction:column}
   .adm-side{width:auto;height:auto;position:static;border-right:0;border-bottom:1px solid var(--lv-border)}
   .adm-nav{display:flex;gap:4px;overflow-x:auto;padding:0 10px 10px}

@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { SCORING_MODEL } from '@/lib/screen/interview/model'
 import { execute, judge0Configured } from './judge0'
 import { sanitizeTask, isWorkspaceLanguage, type WorkSampleTask, type WorkspaceLanguage } from './task'
+import { meterClaude } from '@/lib/costs/meter'
 
 // ── Work-sample task generation (Screen-scoped, server-only) ───────────────
 // Drafts a realistic, role-specific task from the position. When Judge0 is
@@ -65,6 +66,7 @@ export async function generateWorkSampleTask(p: TaskPositionInput): Promise<{ ta
         `  "referenceSolution": "a correct, complete PYTHON 3 solution reading stdin"\n}`,
     }],
   })
+  meterClaude(res, 'task_generate')
   if (res.stop_reason === 'max_tokens' || res.stop_reason === 'refusal') return { task: null, verified: false, note: `Generation stopped (${res.stop_reason})` }
   const text = res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('')
   const raw = outermostJson(text)

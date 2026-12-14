@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import Anthropic from '@anthropic-ai/sdk'
 import { Prisma } from '@prisma/client'
 import { CLAUDE_MODEL } from '@/lib/ai/model'
+import { meterClaude, withCost } from '@/lib/costs/meter'
 
 // ── Interviews-owned question generation (Phase 1) ─────────────────────────
 // Self-contained copy of the generation logic so the public path never imports
@@ -32,6 +33,7 @@ export async function generateQuestionSet(title: string, jd: string): Promise<QS
 Return ONLY JSON: {"technicalQuestions":[{"question":"..","expectedKeyPoints":[".."]}],"scenarioQuestions":[...],"behavioralQuestions":[...],"eqQuestions":[...]}
 6-7 technical, 2-3 each for scenario / behavioral / eq. Each question asks exactly ONE thing (no "X, and what Y" double questions). Plain text only — no emoji or decorative symbols.` }],
     })
+    meterClaude(res, 'api_question_set')
     const raw = res.content[0].type === 'text' ? res.content[0].text : '{}'
     const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim())
     return {
@@ -52,7 +54,7 @@ Return ONLY JSON: {"technicalQuestions":[{"question":"..","expectedKeyPoints":["
 export async function autoApproveQuestionSet(positionId: string, title: string, jd: string): Promise<void> {
   const position = await prisma.position.findUnique({ where: { id: positionId }, include: { questionSet: true } })
   if (position?.questionSet && position.techLeadApproved && position.hrApproved) return
-  const qs = await generateQuestionSet(title, jd)
+  const qs = await withCost({ positionId }, () => generateQuestionSet(title, jd))
   await prisma.questionSet.upsert({ where: { positionId }, update: qs, create: { positionId, ...qs } })
   await prisma.position.update({ where: { id: positionId }, data: { techLeadApproved: true, hrApproved: true, status: 'active' } })
 }

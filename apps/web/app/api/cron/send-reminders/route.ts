@@ -4,6 +4,7 @@ import { sendEmail } from '@/lib/emailService'
 import { sendWhatsAppReminder } from '@/lib/whatsappService'
 import { appUrl } from '@/lib/screen/app-url'
 import { withKey } from '@/lib/screen/recovery/server'
+import { withCost } from '@/lib/costs/meter'
 
 export const dynamic = 'force-dynamic'
 
@@ -71,14 +72,15 @@ async function run(req: NextRequest) {
 
         // WhatsApp reminder
         if (candidate?.phone && candidate.interview?.scheduledAt) {
-          await sendWhatsAppReminder({
+          const phone = candidate.phone, scheduledAt = candidate.interview.scheduledAt
+          await withCost({ subjectId: candidate.interview.id }, () => sendWhatsAppReminder({
             candidateName: candidate.name,
-            candidatePhone: candidate.phone,
+            candidatePhone: phone,
             positionTitle: candidate.position?.title ?? 'your interview',
-            scheduledAt: candidate.interview.scheduledAt,
+            scheduledAt,
             interviewUrl: joinUrl,
             label,
-          })
+          }))
         }
 
         await prisma.scheduledEmail.update({

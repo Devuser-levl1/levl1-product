@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { generateWorkSampleTask } from './generate-task'
 import { candidatesForPosition } from '@/lib/screen/taskbank/position-select'
 import { bankTaskToWorkSample } from '@/lib/screen/taskbank/select'
+import { withCost } from '@/lib/costs/meter'
 
 // Draft + store a work-sample task for a position (idempotent unless `force`).
 // Fire-and-forget from the position APIs; awaited by the regenerate route.
@@ -26,7 +27,7 @@ export async function ensureWorkSampleTask(positionId: string, force = false): P
       }
     }
     // 2. Fall back to a generated DRAFT — it is not used live until a recruiter approves it.
-    const { task, verified, note } = await generateWorkSampleTask(p)
+    const { task, verified, note } = await withCost({ positionId }, () => generateWorkSampleTask(p))
     if (!task) return { ok: false, verified: false, note }
     await prisma.position.update({ where: { id: positionId }, data: { workSampleTask: task as unknown as Prisma.InputJsonValue } })
     console.info('[work-sample] generated draft stored', JSON.stringify({ positionId, verified, note }))
