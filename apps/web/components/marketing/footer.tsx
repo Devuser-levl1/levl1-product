@@ -17,9 +17,6 @@ export function MarketingFooter() {
           <div>
             <ThemedLogo height={22} />
             <p className="mt-3 max-w-[15rem] text-[0.9rem] leading-snug text-mk-muted">Technical hiring with evidence, not guesses.</p>
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-mk-line bg-mk-surface px-2.5 py-1 text-[0.75rem] font-medium text-mk-slate">
-              <span aria-hidden className="mk-dot" />Early access
-            </p>
           </div>
 
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:flex lg:justify-between lg:gap-8">
