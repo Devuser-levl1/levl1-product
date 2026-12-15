@@ -12,8 +12,6 @@ export const OG_PAGES = {
   integrity: { eyebrow: 'Integrity', title: 'Flags with evidence. A person makes the call.' },
   agencies: { eyebrow: 'For recruitment agencies', title: 'Verify before you submit.' },
   enterprise: { eyebrow: 'For engineering leaders', title: 'Give your engineers their first-round hours back.' },
-  iaas: { eyebrow: 'Services', title: 'Interview-as-a-Service.' },
-  customAssessments: { eyebrow: 'Services', title: 'Custom assessments, designed with your team.' },
   pricing: { eyebrow: 'Pricing', title: 'Plans that fit how you hire.' },
   security: { eyebrow: 'Security', title: 'How Levl1 handles your data.' },
   demo: { eyebrow: 'Talk to us', title: 'See Levl1 on your roles.' },

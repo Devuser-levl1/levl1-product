@@ -3,63 +3,6 @@ import type { CTA, FAQItem, Heading, Item, Step } from './types'
 
 const TALK: CTA = { label: 'Talk to us', href: ROUTES.demo }
 
-export const iaas = {
-  meta: {
-    title: 'Interview-as-a-Service — Levl1',
-    description: 'Expert interviewers run your later technical rounds using Levl1’s interview tooling, so your engineers can stay on the roadmap.',
-  },
-  hero: {
-    eyebrow: 'Services',
-    title: 'Interview-as-a-Service.',
-    highlight: 'as-a-Service.',
-    lead: 'Expert interviewers run your later technical rounds using Levl1’s tooling — so your engineers stay on the roadmap.',
-    primary: TALK,
-  },
-  items: [
-    { icon: 'users', title: 'Experienced interviewers', body: 'Practitioners matched to the role and level you’re hiring for.' },
-    { icon: 'list', title: 'Your rubric, applied consistently', body: 'We agree the bar with you first, then every round is run against it.' },
-    { icon: 'file', title: 'Structured written feedback', body: 'Clear, evidence-based notes your hiring managers can act on.' },
-  ] as Item[],
-  steps: {
-    heading: { eyebrow: 'How it works', title: 'Simple to start.' } as Heading,
-    items: [
-      { title: 'Tell us the role', body: 'Level, stack and what “great” looks like for your team.' },
-      { title: 'Agree the rubric', body: 'We align on questions, scoring and the interviewer profile.' },
-      { title: 'We run the rounds', body: 'You get structured feedback after every interview.' },
-    ] as Step[],
-  },
-  cta: { title: 'Need more interview capacity?', primary: TALK },
-}
-
-export const customAssessments = {
-  meta: {
-    title: 'Custom Assessments — Levl1',
-    description: 'We design role-specific technical question banks and scoring rubrics with your team, then run them in Screen.',
-  },
-  hero: {
-    eyebrow: 'Services',
-    title: 'Custom assessments, designed with your team.',
-    highlight: 'designed with your team.',
-    lead: 'We build role-specific question banks and scoring rubrics with your engineers, so Screen tests for exactly what your roles need.',
-    primary: TALK,
-  },
-  items: [
-    { icon: 'puzzle', title: 'Role-specific question banks', body: 'Built around your stack, your systems and the problems your team actually solves.' },
-    { icon: 'sliders', title: 'Rubrics that match your bar', body: 'Clear scoring criteria for each competency, at the level you hire for.' },
-    { icon: 'handshake', title: 'Calibrated with your engineers', body: 'We work with your interviewers so the rubric reflects how they judge.' },
-    { icon: 'badge', title: 'Yours to approve', body: 'Nothing goes live until your team signs it off.' },
-  ] as Item[],
-  steps: {
-    heading: { eyebrow: 'How it works', title: 'From role to rubric.' } as Heading,
-    items: [
-      { title: 'Discovery', body: 'We learn the role, the team and what separates strong from adequate.' },
-      { title: 'Design', body: 'We draft the question bank and rubric with your engineers.' },
-      { title: 'Run in Screen', body: 'Approved questions run in every Screen interview for that role.' },
-    ] as Step[],
-  },
-  cta: { title: 'Have a hard-to-assess role?', primary: TALK },
-}
-
 export const security = {
   meta: {
     title: 'Security & data handling — Levl1',

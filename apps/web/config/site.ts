@@ -41,8 +41,6 @@ export const ROUTES = {
   integrity: '/features/integrity',
   agencies: '/solutions/agencies',
   enterprise: '/solutions/enterprise',
-  iaas: '/services/interview-as-a-service',
-  customAssessments: '/services/custom-assessments',
   pricing: '/pricing',
   security: '/security',
   demo: '/demo',
@@ -102,13 +100,6 @@ export const NAV: NavGroup[] = [
       { label: 'For Recruitment Agencies', href: ROUTES.agencies, icon: 'briefcase', desc: 'Verify technical candidates before you submit.' },
     ] }],
   },
-  {
-    label: 'Services',
-    columns: [{ links: [
-      { label: 'Interview-as-a-Service', href: ROUTES.iaas, icon: 'users', desc: 'Expert interviewers for your later rounds.' },
-      { label: 'Custom Assessments', href: ROUTES.customAssessments, icon: 'puzzle', desc: 'Role-specific questions and rubrics, built with you.' },
-    ] }],
-  },
 ]
 
 const footerProduct = (k: ProductKey): NavLink => ({ label: PRODUCTS[k].name, href: PRODUCTS[k].href, badge: PRODUCTS[k].status === 'soon' ? 'Soon' : undefined })
@@ -123,10 +114,6 @@ export const FOOTER: { title: string; links: NavLink[] }[] = [
   { title: 'Solutions', links: [
     { label: 'Engineering leaders', href: ROUTES.enterprise },
     { label: 'Recruitment agencies', href: ROUTES.agencies },
-  ] },
-  { title: 'Services', links: [
-    { label: 'Interview-as-a-Service', href: ROUTES.iaas },
-    { label: 'Custom assessments', href: ROUTES.customAssessments },
   ] },
   { title: 'Company', links: [
     { label: 'Contact', href: ROUTES.demo },

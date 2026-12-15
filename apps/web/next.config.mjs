@@ -69,6 +69,9 @@ const nextConfig = {
       { source: '/hirepilot/agencies', destination: '/solutions/agencies', statusCode: 301 },
       { source: '/hirepilot/enterprise', destination: '/solutions/enterprise', statusCode: 301 },
       { source: '/contact', destination: '/demo', statusCode: 301 },
+      // Services pages are switched off for now (2026-12-15). Temporary, so they can come back.
+      { source: '/services', destination: '/demo', permanent: false },
+      { source: '/services/:path*', destination: '/demo', permanent: false },
       { source: '/roadmap', destination: '/products/screen', statusCode: 301 },
       { source: '/interviews', destination: '/products/screen/demo', statusCode: 301 },
       // Product-name URLs (config/site.ts PRODUCTS) → the existing pages. The

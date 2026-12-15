@@ -12,8 +12,6 @@ const PAGES: { path: string; priority: number }[] = [
   { path: ROUTES.integrity, priority: 0.7 },
   { path: ROUTES.enterprise, priority: 0.8 },
   { path: ROUTES.agencies, priority: 0.7 },
-  { path: ROUTES.iaas, priority: 0.5 },
-  { path: ROUTES.customAssessments, priority: 0.5 },
   { path: ROUTES.pricing, priority: 0.7 },
   { path: ROUTES.security, priority: 0.6 },
   { path: ROUTES.demo, priority: 0.7 },
